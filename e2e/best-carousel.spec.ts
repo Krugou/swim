@@ -1,18 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { freePracticeNow } from './espoo-mock';
 
 const nowIso = (offsetMin: number) => new Date(Date.now() + offsetMin * 60000).toISOString();
 
 test('carousel view mode shows best options and auto-advances', async ({ page }) => {
   await page.route('**/proxy.aleksi-nokelainen.workers.dev/**', (route) =>
     route.fulfill({
-      json: [
-        {
-          start: nowIso(-30),
-          end: nowIso(90),
-          title: 'Espoon kaupunki  Vapaaharjoittelu  Vapaaharjoitte',
-        },
-      ],
+      json: freePracticeNow(),
     }),
   );
   await page.route('**/api.met.no/**', (route) => route.fulfill({ status: 500, body: '' }));
@@ -39,13 +34,7 @@ test('carousel view mode shows best options and auto-advances', async ({ page })
 const mockApis = async (page: import('@playwright/test').Page) => {
   await page.route('**/proxy.aleksi-nokelainen.workers.dev/**', (route) =>
     route.fulfill({
-      json: [
-        {
-          start: nowIso(-30),
-          end: nowIso(90),
-          title: 'Espoon kaupunki  Vapaaharjoittelu  Vapaaharjoitte',
-        },
-      ],
+      json: freePracticeNow(),
     }),
   );
   await page.route('**/api.met.no/**', (route) => route.fulfill({ status: 500, body: '' }));
@@ -97,6 +86,13 @@ test('carousel shows weather as text and has no accessibility violations', async
   await expect(page.getByTestId('weather-text')).toContainText('Rain, 12°C');
   await expect(page.getByTestId('weather-text')).toContainText('Precipitation 0.6 mm');
 
+  // Let fade-ins finish: axe measures contrast mid-fade otherwise (looping
+  // animations such as spinners are ignored)
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+  );
   const results = await new AxeBuilder({ page }).include('[data-testid="best-carousel"]').analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });

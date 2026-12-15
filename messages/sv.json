@@ -207,7 +207,7 @@
   },
   "poolMap": {
     "button": "Bassängkarta",
-    "open": "Öppna bassängkartan för {hall}",
+    "open": "Bassängkarta för {hall}",
     "title": "{hall} · bassängkarta",
     "description": "En ungefärlig planritning av bassängerna. Färgerna visar vilka banor och bassänger som är lediga vid vald tid.",
     "close": "Stäng",

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { freePracticeNow } from './espoo-mock';
 
 const locales = ['fi', 'en', 'sv'] as const;
 const paths = ['', '/about', '/best', '/trends', '/hall/matinkyln-uimahalli'] as const;
@@ -14,13 +15,7 @@ for (const theme of themes) {
         await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
         await page.route('**/proxy.aleksi-nokelainen.workers.dev/**', (route) =>
           route.fulfill({
-            json: [
-              {
-                start: nowIso(-30),
-                end: nowIso(90),
-                title: 'Espoon kaupunki  Vapaaharjoittelu  Vapaaharjoitte',
-              },
-            ],
+            json: freePracticeNow(),
           }),
         );
         await page.route('**/api.met.no/**', (route) =>

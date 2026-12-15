@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { noEvents } from './espoo-mock';
 
 test.use({
   permissions: ['geolocation'],
@@ -7,7 +8,7 @@ test.use({
 
 test('finds next therapy pool slot with user and hall weather', async ({ page }) => {
   await page.route('**/proxy.aleksi-nokelainen.workers.dev/**', (route) =>
-    route.fulfill({ json: [] }),
+    route.fulfill({ json: noEvents() }),
   );
   await page.route('**/api.met.no/**', (route) =>
     route.fulfill({
