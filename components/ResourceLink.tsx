@@ -10,7 +10,7 @@ import {
 } from '@/lib/hooks/use-reservation-data';
 import { type RelatedLink, reservationUrl } from '@/lib/swimming-halls-data';
 import { buildProxyUrl, helsinkiDateString } from '@/lib/reservation-utils';
-import { getFreeStatus } from '@/lib/next-free';
+import { getFreeStatus, isOutOfSeason } from '@/lib/next-free';
 import { NextFreeTime } from '@/components/NextFreeTime';
 
 const FREE_COLOR = '#4ade80';
@@ -48,7 +48,8 @@ export const ResourceLink = ({ link, isOpen, opening }: ResourceLinkProps) => {
 
   const proxyUrl = buildProxyUrl(link.url, helsinkiDateString());
   const free = status ? getFreeStatus(status.reservations, opening) : null;
-  const closed = isOpen === false || free?.kind === 'closed';
+  const offSeason = isOutOfSeason(link.url);
+  const closed = isOpen === false || offSeason || free?.kind === 'closed';
 
   const getStatusBadge = (status?: AnalyzedReservationData) => {
     if (!status || isLoading) {
@@ -191,7 +192,11 @@ export const ResourceLink = ({ link, isOpen, opening }: ResourceLinkProps) => {
       </div>
       <div className="sm:ml-2 flex flex-col gap-1 w-full">
         {getStatusBadge(status)}
-        {free?.kind === 'closed' ? <NextFreeTime status={free} /> : null}
+        {offSeason ? (
+          <span className="text-xs text-muted-foreground">{t('summerOnly')}</span>
+        ) : free?.kind === 'closed' ? (
+          <NextFreeTime status={free} />
+        ) : null}
         {!closed &&
         status?.currentReservationEnd &&
         status?.currentReservationDuration !== undefined ? (

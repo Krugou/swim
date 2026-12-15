@@ -37,7 +37,8 @@
     "freeReservation": "Fri träning tillgänglig",
     "freePractice": "Fri träning",
     "loading": "Laddar tillgänglighet...",
-    "closed": "Stängt"
+    "closed": "Stängt",
+    "summerOnly": "Öppet bara på sommaren"
   },
   "errors": {
     "loadingData": "Fel vid laddning av data. Klicka för att försöka igen",
@@ -260,6 +261,16 @@
     "opensTomorrow": "Öppnar i morgon kl. {time}",
     "opensOn": "Öppnar {day} kl. {time}",
     "closedNow": "Stängt",
-    "scan": "Öppna sidan i mobilen"
+    "scan": "Öppna sidan i mobilen",
+    "freeAtOpening": "Vid öppning {when}: {free}/{total} lediga",
+    "nextFreeOn": "Första blir ledig {when}",
+    "whenToday": "i dag kl. {time}",
+    "whenTomorrow": "i morgon kl. {time}",
+    "whenOn": "{day} kl. {time}"
+  },
+  "hallStatus": {
+    "openUntil": "Öppet till {time}",
+    "closed": "Stängt",
+    "closedOpens": "Stängt · öppnar {when}"
   }
 }

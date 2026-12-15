@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getFreeStatus } from '@/lib/next-free';
+import { getFreeStatus, isOutOfSeason } from '@/lib/next-free';
 import type { ReservationData } from '@/lib/hooks/use-reservation-data';
 
 const OPENING = 'Mon-Fri: 6:00-21:00, Sat-Sun: 8:00-18:00';
@@ -53,5 +53,16 @@ describe('getFreeStatus', () => {
   it('counts as open without opening hours', () => {
     const status = getFreeStatus([], undefined, at(15, 23));
     expect(status).toEqual({ kind: 'open', freeMinutes: null });
+  });
+});
+
+describe('isOutOfSeason', () => {
+  it("is true for Leppävaara's outdoor pool in winter only", () => {
+    expect(isOutOfSeason('1390', at(15, 12))).toBe(true);
+    expect(isOutOfSeason('1390', new Date(2026, 6, 1))).toBe(false);
+  });
+
+  it('is false when an indoor pool is part of the resource', () => {
+    expect(isOutOfSeason('1413,1390,1388', at(15, 12))).toBe(false);
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '@/lib/hooks/use-reservation-data';
 import type { BestOption } from '@/components/BestCarousel';
 import { checkIsOpen } from '@/lib/opening-hours';
+import { isOutOfSeason } from '@/lib/next-free';
 
 export const useBestOptions = (): { options: BestOption[]; loading: boolean } => {
   const allResourceIds = swimmingHallData.flatMap((hall) =>
@@ -36,7 +37,7 @@ export const useBestOptions = (): { options: BestOption[]; loading: boolean } =>
       }
       hall.relatedLinks.forEach((link) => {
         const query = queryMap.get(link.url);
-        if (!query?.data) {
+        if (!query?.data || isOutOfSeason(link.url)) {
           return;
         }
         const status = analyzeReservations(query.data as ReservationData[]);

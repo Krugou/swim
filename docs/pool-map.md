@@ -338,6 +338,14 @@ The canvas still supports `view="2d"`, but the dialog no longer uses it.
   full screen also exits. Input in the first 1.5 s is ignored, so the click
   that started kiosk mode doesn't end it.
 
+### Kiosk while a hall is closed
+
+While a hall is closed, the kiosk also loads bookings for the day it next
+opens. Each pool panel then says how many lanes will be free at opening
+("Avautuessa huomenna klo 06:00: 6/8 vapaana"). If every lane is booked at
+opening, it says when the first one frees up instead. Outdoor pools out of
+season stay "Suljettu".
+
 ## Known limits and ideas for the layout redesign
 
 - Positions and proportions are approximate. Pools are placed where they fit

@@ -37,7 +37,8 @@
     "freeReservation": "Free practice available",
     "freePractice": "Free Practice",
     "loading": "Loading availability...",
-    "closed": "Closed"
+    "closed": "Closed",
+    "summerOnly": "Open in summer only"
   },
   "errors": {
     "loadingData": "Error loading data. Click to retry",
@@ -260,6 +261,16 @@
     "opensTomorrow": "Opens tomorrow at {time}",
     "opensOn": "Opens {day} at {time}",
     "closedNow": "Closed",
-    "scan": "Open this site on your phone"
+    "scan": "Open this site on your phone",
+    "freeAtOpening": "At opening {when}: {free}/{total} free",
+    "nextFreeOn": "First one frees up {when}",
+    "whenToday": "today at {time}",
+    "whenTomorrow": "tomorrow at {time}",
+    "whenOn": "{day} at {time}"
+  },
+  "hallStatus": {
+    "openUntil": "Open until {time}",
+    "closed": "Closed",
+    "closedOpens": "Closed · opens {when}"
   }
 }

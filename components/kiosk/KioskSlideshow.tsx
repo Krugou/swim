@@ -33,6 +33,24 @@ const openingFor = (hallName: string) => hallFor(hallName)?.opening;
 
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
+/** "tänään klo 06:00", "huomenna klo 06:00" or "torstaina klo 06:00". */
+const useWhen = (now: Date) => {
+  const t = useTranslations('kiosk');
+  const locale = useLocale();
+  return (date: Date) => {
+    const time = formatTime(date);
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    if (isSameDay(date, now)) {
+      return t('whenToday', { time });
+    }
+    if (isSameDay(date, tomorrow)) {
+      return t('whenTomorrow', { time });
+    }
+    return t('whenOn', { day: date.toLocaleDateString(locale, { weekday: 'long' }), time });
+  };
+};
+
 /** Today's opening hours as a bar, or when the hall opens next. */
 const HallHours = ({ day, now }: { day: HallDay; now: Date }) => {
   const t = useTranslations('kiosk');
@@ -81,18 +99,35 @@ const HallHours = ({ day, now }: { day: HallDay; now: Date }) => {
 interface PoolPanelProps {
   pool: PoolArea;
   states: Record<string, CellState>;
+  /** While the hall is closed: when it opens and the pool's state at that moment. */
+  reopening?: { at: Date; states: Record<string, CellState> } | null;
+  now: Date;
 }
 
 /** One pool's free/reserved count with a bar of its lanes or parts. */
-const PoolPanel = ({ pool, states }: PoolPanelProps) => {
+const PoolPanel = ({ pool, states, reopening, now }: PoolPanelProps) => {
   const t = useTranslations('kiosk');
   const tMap = useTranslations('poolMap');
+  const when = useWhen(now);
   const summary = summarizePool(pool, states);
   const closed = summary.closed === summary.total;
 
   let detail = t('freeRestOfDay');
   if (closed) {
     detail = tMap('closed');
+    // Closed for the night: say when the pool is next free after opening
+    const atOpening = reopening ? summarizePool(pool, reopening.states) : null;
+    if (reopening && atOpening && atOpening.closed < atOpening.total) {
+      if (atOpening.free > 0) {
+        detail = t('freeAtOpening', {
+          when: when(reopening.at),
+          free: atOpening.free,
+          total: atOpening.total,
+        });
+      } else if (atOpening.nextFreeAt) {
+        detail = t('nextFreeOn', { when: when(atOpening.nextFreeAt) });
+      }
+    }
   } else if (summary.free === 0 && summary.nextFreeAt) {
     detail = t('nextFree', { time: formatTime(summary.nextFreeAt) });
   } else if (summary.nextBookedAt) {
@@ -134,7 +169,16 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
   const locale = useLocale();
   const [now, setNow] = useState(() => new Date());
   const [index, setIndex] = useState(0);
-  const halls = useHallsBookings(hallLayouts, now);
+  // While a hall is closed, also load the bookings for the day it next opens
+  const nextOpenings = useMemo(
+    () =>
+      hallLayouts.map((layout) => {
+        const day = getHallDay(openingFor(layout.hallName), now);
+        return day.open ? null : day.opensAt;
+      }),
+    [now],
+  );
+  const halls = useHallsBookings(hallLayouts, now, nextOpenings);
   const crowd = useCrowdSummary();
   const count = halls.length;
   const current = halls[index % count];
@@ -185,6 +229,17 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
   const states = useMemo(
     () => (current ? computeCellStates(current.layout, current.bookings, now, hallOpen) : {}),
     [current, now, hallOpen],
+  );
+  const opensAt = hallDay && !hallDay.open ? hallDay.opensAt : null;
+  const reopening = useMemo(
+    () =>
+      current && opensAt
+        ? {
+            at: opensAt,
+            states: computeCellStates(current.layout, current.bookings, opensAt, true),
+          }
+        : null,
+    [current, opensAt],
   );
 
   if (!current) {
@@ -287,7 +342,13 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
             ) : null}
             <ul className="flex min-h-0 flex-col gap-4 overflow-hidden">
               {current.layout.pools.map((pool) => (
-                <PoolPanel key={pool.id} pool={pool} states={states} />
+                <PoolPanel
+                  key={pool.id}
+                  pool={pool}
+                  states={states}
+                  reopening={reopening}
+                  now={now}
+                />
               ))}
             </ul>
           </aside>

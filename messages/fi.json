@@ -37,7 +37,8 @@
     "freeReservation": "Vapaaharjoittelu saatavilla",
     "freePractice": "Vapaaharjoittelu",
     "loading": "Ladataan saatavuutta...",
-    "closed": "Suljettu"
+    "closed": "Suljettu",
+    "summerOnly": "Auki vain kesällä"
   },
   "errors": {
     "loadingData": "Virhe tietoja ladattaessa. Yritä uudelleen",
@@ -260,6 +261,16 @@
     "opensTomorrow": "Avautuu huomenna klo {time}",
     "opensOn": "Avautuu {day} klo {time}",
     "closedNow": "Suljettu",
-    "scan": "Avaa sivu puhelimella"
+    "scan": "Avaa sivu puhelimella",
+    "freeAtOpening": "Avautuessa {when}: {free}/{total} vapaana",
+    "nextFreeOn": "Ensimmäinen vapautuu {when}",
+    "whenToday": "tänään klo {time}",
+    "whenTomorrow": "huomenna klo {time}",
+    "whenOn": "{day} klo {time}"
+  },
+  "hallStatus": {
+    "openUntil": "Auki {time} asti",
+    "closed": "Suljettu",
+    "closedOpens": "Suljettu · avautuu {when}"
   }
 }

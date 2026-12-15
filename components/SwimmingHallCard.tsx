@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { slugify } from '@/lib/slugify';
 import { checkIsOpen } from '@/lib/opening-hours';
 import { ResourceLink } from '@/components/ResourceLink';
+import { HallOpenStatus } from '@/components/HallOpenStatus';
 import { PoolMapButton } from '@/components/pool-map/PoolMapDialog';
 import { toast } from 'sonner';
 
@@ -62,7 +63,10 @@ export const SwimmingHallCard = ({
         <CardHeader>
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <CardTitle className="text-lg sm:text-xl text-primary">{hallName}</CardTitle>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <CardTitle className="text-lg sm:text-xl text-primary">{hallName}</CardTitle>
+                <HallOpenStatus opening={opening} />
+              </div>
               <div className="flex items-center gap-2">
                 {distance !== undefined ? (
                   <span className="text-sm font-semibold text-primary whitespace-nowrap">

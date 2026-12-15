@@ -6,7 +6,7 @@ import { shareAvailability } from '@/lib/calendar-export';
 import { useReservationData } from '@/lib/hooks/use-reservation-data';
 import { reservationUrl } from '@/lib/swimming-halls-data';
 import { useState } from 'react';
-import { getFreeStatus } from '@/lib/next-free';
+import { getFreeStatus, isOutOfSeason } from '@/lib/next-free';
 import { NextFreeTime } from '@/components/NextFreeTime';
 
 interface QuickActionsProps {
@@ -24,7 +24,9 @@ export const QuickActions = ({ hallName, linkName, resourceId, opening }: QuickA
   const [shareSuccess, setShareSuccess] = useState(false);
 
   const free = status ? getFreeStatus(status.reservations, opening) : null;
-  const isAvailable = status && free?.kind === 'open' && !status.hasReservationInNext1Hour;
+  const offSeason = isOutOfSeason(resourceId);
+  const isAvailable =
+    status && !offSeason && free?.kind === 'open' && !status.hasReservationInNext1Hour;
 
   const handleShare = async () => {
     const success = await shareAvailability(hallName, linkName, resourceId, !!isAvailable);
@@ -40,6 +42,13 @@ export const QuickActions = ({ hallName, linkName, resourceId, opening }: QuickA
         <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-white bg-blue-500 rounded-full">
           <Loader2 className="h-3 w-3 animate-spin" />
           {tStatus('loading')}
+        </span>
+      );
+    }
+    if (offSeason) {
+      return (
+        <span className="inline-block px-2 py-1 text-xs font-bold uppercase border border-border bg-slate-600 text-white shadow-md rounded-md">
+          {tStatus('closed')} · {tStatus('summerOnly')}
         </span>
       );
     }
