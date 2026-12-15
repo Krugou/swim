@@ -96,14 +96,14 @@ pool) returns just one of several parallel lane bookings.
 `features` are drawn but can't be booked or clicked. They help people
 recognise the hall:
 
-| Kind        | Shape                                                               | Drawn as                                                                                                                |
-| ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                                                       |
-| `whirlpool` | circle                                                              | lighter blue water with a white rim                                                                                     |
-| `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                                              |
-| `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                                                |
-| `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools                               |
-| `room`      | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top and a small wooden sauna with rising steam on the roof |
+| Kind        | Shape                                                               | Drawn as                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                                                                            |
+| `whirlpool` | circle                                                              | lighter blue water with a white rim                                                                                                          |
+| `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                                                                   |
+| `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                                                                     |
+| `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools                                                    |
+| `room`      | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top and small wooden saunas with rising steam on the roof (`saunas`, default 1) |
 
 Features count towards the map's bounds. Tests check that pools and features
 don't overlap (windows excepted).
@@ -139,7 +139,7 @@ The arrangement comes from four photos of the hall:
    start of the lanes, one by the windows and one below it (the site owner's
    correction).
 6. **Changing rooms** sit in front of the big pool: men's on the left and
-   women's on the right (site owner's placement).
+   women's on the right, each with three saunas (site owner's placement).
 
 Widths, gaps and the exact positions of the round pools are estimates. Check
 them on site or against a floor plan when redesigning.
@@ -167,7 +167,7 @@ The gaps between pools and the wading pool's size are estimates.
 
 - **Kylmäallas** (cold pool): a small pool just behind the multi-purpose pool.
 - **Naisten / Miesten pukuhuone**: the women's and men's changing rooms
-  and showers, along the back wall behind the teaching pool. They are drawn
+  and showers, each with two saunas, along the back wall behind the teaching pool. They are drawn
   as low `room` blocks.
 
 ## Espoonlahti, from photos

@@ -58,6 +58,8 @@ export interface HallFeature {
   h?: number;
   r?: number;
   rimColor?: string;
+  /** Rooms: how many saunas to draw on the roof (default 1). */
+  saunas?: number;
 }
 
 export interface HallLayout {
@@ -325,7 +327,8 @@ export const hallLayouts: HallLayout[] = [
       { id: 'mk-wading', kind: 'kidsPool', label: 'Kahluuallas', x: 0, y: 2, w: 6, h: 8 },
       // Cold pool just behind the multi-purpose pool (placement from the site owner)
       { id: 'mk-cold', kind: 'coldPool', label: 'Kylmäallas', x: 59.5, y: 12, w: 4, h: 3 },
-      // Changing rooms and showers along the back wall (marked W and M)
+      // Changing rooms and showers along the back wall (marked W and M), each
+      // with two saunas
       {
         id: 'mk-women',
         kind: 'room',
@@ -334,6 +337,7 @@ export const hallLayouts: HallLayout[] = [
         y: -7,
         w: 14,
         h: 5,
+        saunas: 2,
       },
       {
         id: 'mk-men',
@@ -343,6 +347,7 @@ export const hallLayouts: HallLayout[] = [
         y: -7,
         w: 14,
         h: 5,
+        saunas: 2,
       },
     ],
   },
@@ -525,10 +530,29 @@ export const hallLayouts: HallLayout[] = [
       // Two whirlpools in the gap between the teaching pool and the lanes
       { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 2.4, r: 1.8 },
       { id: 'ke-whirl-2', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 8.4, r: 1.8 },
-      // Changing rooms under the big pool: men's on the left, women's on the right
+      // Changing rooms under the big pool: men's on the left, women's on the
+      // right, each with three saunas
       // (placement from the site owner)
-      { id: 'ke-men', kind: 'room', label: 'Miesten pukuhuone', x: 18, y: 19, w: 11.5, h: 6 },
-      { id: 'ke-women', kind: 'room', label: 'Naisten pukuhuone', x: 31.5, y: 19, w: 11.5, h: 6 },
+      {
+        id: 'ke-men',
+        kind: 'room',
+        label: 'Miesten pukuhuone',
+        x: 18,
+        y: 19,
+        w: 11.5,
+        h: 6,
+        saunas: 3,
+      },
+      {
+        id: 'ke-women',
+        kind: 'room',
+        label: 'Naisten pukuhuone',
+        x: 31.5,
+        y: 19,
+        w: 11.5,
+        h: 6,
+        saunas: 3,
+      },
     ],
   },
 ];

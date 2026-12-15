@@ -116,17 +116,14 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     z: number;
     offset: number;
   }[] = [];
-  for (const feature of layout.features ?? []) {
-    if (feature.kind !== 'room') {
-      continue;
-    }
-    const w = feature.w ?? 1;
-    const d = feature.h ?? 1;
-    // Cabin at the back right of the roof, clear of the label at the front left
-    const cabinW = Math.min(3.2, w * 0.4);
-    const cabinD = Math.min(2.6, d * 0.45);
-    const cabinX = feature.x + w - cabinW / 2 - 0.4;
-    const cabinZ = feature.y + cabinD / 2 + 0.4;
+  const addSauna = (
+    cabinX: number,
+    cabinZ: number,
+    cabinW: number,
+    cabinD: number,
+    puffCount: number,
+    phase: number,
+  ) => {
     const cabin = new THREE.Mesh(
       track(new THREE.BoxGeometry(cabinW, SAUNA_HEIGHT, cabinD)),
       material(SAUNA_COLOR),
@@ -152,7 +149,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     }
     scene.add(shadowed(cabin), door);
 
-    for (let i = 0; i < STEAM_PUFFS; i += 1) {
+    for (let i = 0; i < puffCount; i += 1) {
       const puffMaterial = track(
         new THREE.MeshStandardMaterial({
           color: STEAM_COLOR,
@@ -170,8 +167,26 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         x: cabinX + (random() - 0.5) * cabinW * 0.5,
         y: roomHeight + SAUNA_HEIGHT,
         z: cabinZ + (random() - 0.5) * cabinD * 0.4,
-        offset: i / STEAM_PUFFS,
+        offset: (i + phase) / puffCount,
       });
+    }
+  };
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'room') {
+      continue;
+    }
+    const w = feature.w ?? 1;
+    const d = feature.h ?? 1;
+    const count = Math.max(1, Math.round(feature.saunas ?? 1));
+    // Cabins in a row along the back of the roof, from the right, clear of
+    // the label at the front left
+    const cabinW = Math.min(3.2, w * 0.4, (w - 0.8) / count - 0.3);
+    const cabinD = Math.min(2.6, d * 0.45);
+    const puffsPerCabin = count > 1 ? 4 : STEAM_PUFFS;
+    for (let c = 0; c < count; c += 1) {
+      const cabinX = feature.x + w - 0.4 - cabinW / 2 - c * (cabinW + 0.3);
+      const cabinZ = feature.y + cabinD / 2 + 0.4;
+      addSauna(cabinX, cabinZ, cabinW, cabinD, puffsPerCabin, c / count);
     }
   }
 
