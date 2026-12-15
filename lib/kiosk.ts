@@ -94,3 +94,12 @@ export const watchActivity = (
     }
   };
 };
+
+/**
+ * True when the page URL asks to start kiosk mode at once, e.g. `?kiosk` or
+ * `?kiosk=1` (for wall screens). `?kiosk=0` and `?kiosk=false` don't.
+ */
+export const wantsKioskFromUrl = (search: string) => {
+  const value = new URLSearchParams(search).get('kiosk');
+  return value !== null && !['0', 'false', 'no', 'off'].includes(value.toLowerCase());
+};

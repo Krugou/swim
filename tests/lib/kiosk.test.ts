@@ -4,6 +4,7 @@ import {
   KIOSK_EXIT_GRACE_MS,
   isKioskDesktop,
   nextSlide,
+  wantsKioskFromUrl,
   watchActivity,
   watchIdle,
 } from '@/lib/kiosk';
@@ -67,5 +68,19 @@ describe('kiosk mode', () => {
   it('loops through the slides', () => {
     expect([0, 1, 2, 3].map((i) => nextSlide(i, 4))).toEqual([1, 2, 3, 0]);
     expect(nextSlide(0, 0)).toBe(0);
+  });
+});
+
+describe('wantsKioskFromUrl', () => {
+  it('starts kiosk mode for ?kiosk and ?kiosk=1', () => {
+    expect(wantsKioskFromUrl('?kiosk')).toBe(true);
+    expect(wantsKioskFromUrl('?kiosk=1')).toBe(true);
+    expect(wantsKioskFromUrl('?lang=fi&kiosk=true')).toBe(true);
+  });
+
+  it('ignores a missing or switched-off parameter', () => {
+    expect(wantsKioskFromUrl('')).toBe(false);
+    expect(wantsKioskFromUrl('?kiosk=0')).toBe(false);
+    expect(wantsKioskFromUrl('?kiosk=false')).toBe(false);
   });
 });

@@ -186,6 +186,7 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
               autoRotate
               fill
               largeLabels
+              people
               className="bg-transparent"
             />
             {current.isLoading ? (

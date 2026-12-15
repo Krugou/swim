@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { getLayoutBounds, type HallFeature, type HallLayout } from '@/lib/pool-layouts';
 import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
+import { createSceneLife } from '@/components/pool-map/scene-life';
 import { cn } from '@/lib/utils';
 
 /**
@@ -74,6 +75,8 @@ interface PoolMapCanvasProps {
   fill?: boolean;
   /** Larger labels for screens viewed from a distance. */
   largeLabels?: boolean;
+  /** Tiny swimmers in free lanes and people walking on the deck (kiosk). */
+  people?: boolean;
   className?: string;
 }
 
@@ -122,10 +125,12 @@ export const PoolMapCanvas = ({
   autoRotate = false,
   fill = false,
   largeLabels = false,
+  people = false,
   className,
 }: PoolMapCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cellsRef = useRef(new Map<string, CellObject>());
+  const statesRef = useRef(states);
   const selectedRef = useRef<string | null>(selectedCellId);
   const requestRenderRef = useRef<() => void>(() => {});
   const onSelectRef = useRef(onSelect);
@@ -464,6 +469,18 @@ export const PoolMapCanvas = ({
       }
     }
 
+    const life = createSceneLife({
+      scene,
+      layout,
+      frame,
+      track,
+      people,
+      castShadow: is3d,
+      waterY: WATER_Y,
+      rimWidth: RIM_WIDTH,
+      roomHeight: ROOM_HEIGHT,
+    });
+
     const outline = new THREE.LineSegments(
       track(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1))),
       track(new THREE.LineBasicMaterial({ color: SELECTED_COLOR })),
@@ -580,6 +597,7 @@ export const PoolMapCanvas = ({
       if (!reducedMotion) {
         timeUniform.value = elapsed;
       }
+      life.update(reducedMotion ? 0 : elapsed, statesRef.current);
       updateOutline();
       renderer.render(scene, camera);
       placeLabels();
@@ -653,13 +671,14 @@ export const PoolMapCanvas = ({
       cells.clear();
       requestRenderRef.current = () => {};
     };
-  }, [layout, view, frame, labels, autoRotate]);
+  }, [layout, view, frame, labels, autoRotate, people]);
 
   // Recolour and resize cells when the states change (also after a rebuild)
   useEffect(() => {
     applyStates(cellsRef.current, states, view);
+    statesRef.current = states;
     requestRenderRef.current();
-  }, [states, view, layout, autoRotate]);
+  }, [states, view, layout, autoRotate, people]);
 
   useEffect(() => {
     selectedRef.current = selectedCellId;

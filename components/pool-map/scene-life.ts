@@ -1,0 +1,342 @@
+import * as THREE from 'three';
+import { getFeatureRect, type HallLayout } from '@/lib/pool-layouts';
+import type { CellState } from '@/lib/pool-status';
+
+/**
+ * Miniature life for the pool map: saunas with rising steam on the changing
+ * rooms, and (in kiosk mode) tiny swimmers in free lanes and people walking
+ * on the deck. Figures are drawn larger than life so they read at map scale.
+ */
+
+const SKIN_COLORS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+const CAP_COLORS = ['#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#22c55e', '#ffffff'];
+const OUTFIT_COLORS = ['#1d4ed8', '#be123c', '#0f766e', '#7c3aed', '#ea580c', '#334155'];
+const SAUNA_COLOR = '#a16207';
+const SAUNA_DOOR_COLOR = '#713f12';
+const STEAM_COLOR = '#f8fafc';
+
+const SWIM_SPEED = 2.2;
+const WALK_SPEED = 1.3;
+const SAUNA_HEIGHT = 0.9;
+const STEAM_PUFFS = 6;
+const STEAM_RISE = 3.6;
+/** People are drawn this much larger than life so they show at map scale. */
+const FIGURE_SCALE = 1.8;
+
+type Track = <T extends { dispose: () => void }>(item: T) => T;
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface SceneLifeOptions {
+  scene: THREE.Scene;
+  layout: HallLayout;
+  /** Deck area in layout metres; walkers stay inside it. */
+  frame: Rect;
+  track: Track;
+  /** Add swimmers and walkers (kiosk); saunas are always shown. */
+  people: boolean;
+  castShadow: boolean;
+  waterY: number;
+  rimWidth: number;
+  roomHeight: number;
+}
+
+export interface SceneLife {
+  /** Moves everything to `elapsed` seconds and hides swimmers in lanes that aren't free. */
+  update: (elapsed: number, states: Record<string, CellState>) => void;
+}
+
+/** Small deterministic random generator so figures don't jump between renders. */
+const seeded = (text: string) => {
+  let seed = 2166136261;
+  for (const char of text) {
+    seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+  }
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+const pick = <T>(items: T[], random: () => number): T =>
+  items[Math.floor(random() * items.length)] as T;
+
+/** 0 → 1 → 0 as `t` runs over one period, with the direction of travel. */
+const pingPong = (t: number) => {
+  const phase = ((t % 2) + 2) % 2;
+  return phase < 1 ? { at: phase, dir: 1 } : { at: 2 - phase, dir: -1 };
+};
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+interface Mover {
+  object: THREE.Object3D;
+  update: (elapsed: number) => void;
+}
+
+interface Swimmer extends Mover {
+  cellId: string;
+}
+
+export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
+  const { scene, layout, frame, track, people, castShadow, waterY, rimWidth, roomHeight } = options;
+  const random = seeded(layout.hallName);
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const material = (color: string) => {
+    const existing = materials.get(color);
+    if (existing) {
+      return existing;
+    }
+    const created = track(new THREE.MeshStandardMaterial({ color, roughness: 0.7 }));
+    materials.set(color, created);
+    return created;
+  };
+  const shadowed = <T extends THREE.Object3D>(object: T) => {
+    object.traverse((child) => {
+      child.castShadow = castShadow;
+    });
+    return object;
+  };
+
+  // ---- Saunas with steam on every changing room -------------------------
+  const steamGeometry = track(new THREE.SphereGeometry(0.5, 10, 8));
+  const puffs: {
+    mesh: THREE.Mesh;
+    material: THREE.MeshStandardMaterial;
+    x: number;
+    y: number;
+    z: number;
+    offset: number;
+  }[] = [];
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'room') {
+      continue;
+    }
+    const w = feature.w ?? 1;
+    const d = feature.h ?? 1;
+    // Cabin at the back right of the roof, clear of the label at the front left
+    const cabinW = Math.min(3.2, w * 0.4);
+    const cabinD = Math.min(2.6, d * 0.45);
+    const cabinX = feature.x + w - cabinW / 2 - 0.4;
+    const cabinZ = feature.y + cabinD / 2 + 0.4;
+    const cabin = new THREE.Mesh(
+      track(new THREE.BoxGeometry(cabinW, SAUNA_HEIGHT, cabinD)),
+      material(SAUNA_COLOR),
+    );
+    cabin.position.set(cabinX, roomHeight + SAUNA_HEIGHT / 2, cabinZ);
+    const door = new THREE.Mesh(
+      track(new THREE.BoxGeometry(cabinW * 0.25, SAUNA_HEIGHT * 0.75, 0.06)),
+      material(SAUNA_DOOR_COLOR),
+    );
+    door.position.set(
+      cabinX - cabinW * 0.2,
+      roomHeight + SAUNA_HEIGHT * 0.375,
+      cabinZ + cabinD / 2 + 0.03,
+    );
+    // Plank lines on the walls
+    for (let i = 1; i < 4; i += 1) {
+      const plank = new THREE.Mesh(
+        track(new THREE.BoxGeometry(cabinW + 0.02, 0.03, cabinD + 0.02)),
+        material(SAUNA_DOOR_COLOR),
+      );
+      plank.position.set(cabinX, roomHeight + (SAUNA_HEIGHT * i) / 4, cabinZ);
+      scene.add(plank);
+    }
+    scene.add(shadowed(cabin), door);
+
+    for (let i = 0; i < STEAM_PUFFS; i += 1) {
+      const puffMaterial = track(
+        new THREE.MeshStandardMaterial({
+          color: STEAM_COLOR,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          roughness: 1,
+        }),
+      );
+      const mesh = new THREE.Mesh(steamGeometry, puffMaterial);
+      scene.add(mesh);
+      puffs.push({
+        mesh,
+        material: puffMaterial,
+        x: cabinX + (random() - 0.5) * cabinW * 0.5,
+        y: roomHeight + SAUNA_HEIGHT,
+        z: cabinZ + (random() - 0.5) * cabinD * 0.4,
+        offset: i / STEAM_PUFFS,
+      });
+    }
+  }
+
+  const updateSteam = (elapsed: number) => {
+    for (const puff of puffs) {
+      // Each puff rises, swells, drifts and fades, then starts again
+      const p = (elapsed * 0.3 + puff.offset) % 1;
+      puff.mesh.position.set(
+        puff.x + Math.sin(elapsed * 0.8 + puff.offset * 9) * 0.25 * p,
+        puff.y + p * STEAM_RISE,
+        puff.z + p * 0.4,
+      );
+      puff.mesh.scale.setScalar(0.4 + p * 1.3);
+      puff.material.opacity = 0.85 * (1 - p) * Math.min(1, p * 6);
+    }
+  };
+
+  if (!people) {
+    return {
+      update: (elapsed) => updateSteam(elapsed),
+    };
+  }
+
+  // ---- Swimmers: one per lane or pool part, shown while it is free -------
+  const bodyGeometry = track(new THREE.CapsuleGeometry(0.17, 0.85, 4, 8));
+  const headGeometry = track(new THREE.SphereGeometry(0.22, 12, 10));
+  const splashGeometry = track(new THREE.SphereGeometry(0.22, 8, 6));
+  const splashMaterial = track(
+    new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.7,
+      depthWrite: false,
+    }),
+  );
+  const swimmers: Swimmer[] = [];
+  for (const pool of layout.pools) {
+    for (const cell of pool.cells) {
+      const alongX = cell.w >= cell.h;
+      const length = alongX ? cell.w : cell.h;
+      const across = alongX ? cell.h : cell.w;
+      if (length < 3) {
+        continue;
+      }
+      const figure = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeometry, material(pick(SKIN_COLORS, random)));
+      body.rotation.z = Math.PI / 2;
+      const head = new THREE.Mesh(headGeometry, material(pick(CAP_COLORS, random)));
+      head.position.set(0.68, 0.05, 0);
+      const splash = new THREE.Mesh(splashGeometry, splashMaterial);
+      splash.position.set(-0.75, 0, 0);
+      splash.scale.set(1, 0.35, 1);
+      figure.add(body, head, splash);
+      figure.scale.setScalar(FIGURE_SCALE);
+      shadowed(figure);
+      scene.add(figure);
+
+      const margin = 1;
+      const travel = Math.max(0.1, length - margin * 2);
+      const offsetAcross = (random() - 0.5) * Math.max(0, across - 1.6);
+      const start = random() * 2;
+      const kick = random() * Math.PI * 2;
+      swimmers.push({
+        cellId: cell.id,
+        object: figure,
+        update: (elapsed) => {
+          const { at, dir } = pingPong(start + (elapsed * SWIM_SPEED) / travel);
+          const along = margin + at * travel;
+          const x = alongX ? cell.x + along : cell.x + cell.w / 2 + offsetAcross;
+          const z = alongX ? cell.y + cell.h / 2 + offsetAcross : cell.y + along;
+          figure.position.set(x, waterY + 0.1 + Math.sin(elapsed * 6 + kick) * 0.03, z);
+          figure.rotation.y = alongX
+            ? dir > 0
+              ? 0
+              : Math.PI
+            : dir > 0
+              ? -Math.PI / 2
+              : Math.PI / 2;
+          figure.rotation.x = Math.sin(elapsed * 5 + kick) * 0.25;
+          splash.scale.set(0.8 + Math.abs(Math.sin(elapsed * 9 + kick)) * 0.6, 0.35, 1);
+        },
+      });
+    }
+  }
+
+  // ---- Walkers on the deck, beside pools where nothing is in the way -----
+  const obstacles: Rect[] = [
+    ...layout.pools.map((p) => ({
+      x: p.x - rimWidth,
+      y: p.y - rimWidth,
+      w: p.w + rimWidth * 2,
+      h: p.h + rimWidth * 2,
+    })),
+    ...(layout.features ?? []).map(getFeatureRect),
+  ];
+  const inside = (r: Rect) =>
+    r.x >= frame.x + 0.3 &&
+    r.y >= frame.y + 0.3 &&
+    r.x + r.w <= frame.x + frame.w - 0.3 &&
+    r.y + r.h <= frame.y + frame.h - 0.3;
+  const paths: { x1: number; x2: number; y: number }[] = [];
+  for (const pool of layout.pools) {
+    for (const y of [pool.y + pool.h + rimWidth + 0.75, pool.y - rimWidth - 0.75]) {
+      const strip = { x: pool.x, y: y - 0.35, w: pool.w, h: 0.7 };
+      if (inside(strip) && !obstacles.some((o) => overlaps(o, strip))) {
+        paths.push({ x1: pool.x + 0.5, x2: pool.x + pool.w - 0.5, y });
+        break;
+      }
+    }
+  }
+
+  const legGeometry = track(new THREE.CapsuleGeometry(0.15, 0.4, 4, 8));
+  const torsoGeometry = track(new THREE.CapsuleGeometry(0.2, 0.3, 4, 8));
+  const walkerHeadGeometry = track(new THREE.SphereGeometry(0.17, 12, 10));
+  const walkers: Mover[] = [];
+  for (const path of paths) {
+    const count = path.x2 - path.x1 > 30 ? 2 : 1;
+    for (let i = 0; i < count; i += 1) {
+      const figure = new THREE.Group();
+      const legs = new THREE.Mesh(legGeometry, material('#1e293b'));
+      legs.position.y = 0.35;
+      const torso = new THREE.Mesh(torsoGeometry, material(pick(OUTFIT_COLORS, random)));
+      torso.position.y = 0.85;
+      const head = new THREE.Mesh(walkerHeadGeometry, material(pick(SKIN_COLORS, random)));
+      head.position.y = 1.22;
+      figure.add(legs, torso, head);
+      figure.scale.setScalar(FIGURE_SCALE);
+      shadowed(figure);
+      scene.add(figure);
+
+      const travel = path.x2 - path.x1;
+      const start = random() * 2;
+      const step = random() * Math.PI * 2;
+      walkers.push({
+        object: figure,
+        update: (elapsed) => {
+          const { at, dir } = pingPong(start + (elapsed * WALK_SPEED) / travel);
+          figure.position.set(
+            path.x1 + at * travel,
+            Math.abs(Math.sin(elapsed * 7 + step)) * 0.06,
+            path.y,
+          );
+          figure.rotation.y = dir > 0 ? 0 : Math.PI;
+          figure.rotation.z = Math.sin(elapsed * 7 + step) * 0.05;
+        },
+      });
+    }
+  }
+
+  return {
+    update: (elapsed, states) => {
+      updateSteam(elapsed);
+      const open = Object.values(states).some((state) => state.status !== 'closed');
+      for (const swimmer of swimmers) {
+        swimmer.object.visible = states[swimmer.cellId]?.status === 'free';
+        if (swimmer.object.visible) {
+          swimmer.update(elapsed);
+        }
+      }
+      for (const walker of walkers) {
+        walker.object.visible = open;
+        if (open) {
+          walker.update(elapsed);
+        }
+      }
+    },
+  };
+};
