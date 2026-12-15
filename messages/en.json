@@ -230,6 +230,18 @@
     "listView": "Show as a list",
     "freeCount": "{free}/{total} free",
     "loading": "Loading bookings",
-    "error": "Could not load the bookings. Try again later."
+    "error": "Could not load the bookings. Try again later.",
+    "viewMode": "Map view"
+  },
+  "kiosk": {
+    "start": "Start kiosk mode",
+    "title": "Pool map slideshow",
+    "exit": "Exit kiosk mode",
+    "exitHint": "Move the mouse or press any key to exit",
+    "freeOf": "{free}/{total} free",
+    "nextFree": "First one frees up at {time}",
+    "nextBooked": "Next booking at {time}",
+    "freeRestOfDay": "Free for the rest of the day",
+    "slide": "Hall {current} of {total}"
   }
 }

@@ -1,0 +1,171 @@
+# Pool map: how the hall layouts work
+
+The pool map draws each swimming hall's pools as a small 3D scene and colours
+every lane or pool part by its booking status. It appears in two places:
+
+- **Pool map dialog**: the map button on a hall card or hall page. It has a
+  time slider and a 3D/2D switch.
+- **Kiosk mode**: a full-screen slideshow of every hall. You start it with the
+  header button. On desktop screens it also starts after 60 s without input.
+
+The layouts are **hand-drawn approximations**, not surveyed floor plans. This
+document explains how they are built so they can be redesigned later.
+
+## Files
+
+| File                                    | What it does                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `lib/pool-layouts.ts`                   | The floor plans: pools, lanes/parts and the booking resources behind each                     |
+| `lib/pool-status.ts`                    | Turns bookings into a status per cell (`free` / `reserved` / `closed`) and per-pool summaries |
+| `lib/hooks/use-hall-bookings.ts`        | Fetches today's bookings for every resource of one hall or several halls                      |
+| `components/pool-map/PoolMapCanvas.tsx` | three.js scene: water, rims, lane ropes, bridge, cells, camera, labels, picking               |
+| `components/pool-map/PoolMapDialog.tsx` | The dialog: time slider, legend, details panel, list view, 3D/2D switch                       |
+| `components/pool-map/status-colors.ts`  | Status colours shared by the canvas, legend and kiosk                                         |
+| `components/kiosk/*`                    | Kiosk mode: provider (idle timer and context), header button and slideshow                    |
+| `lib/kiosk.ts`                          | Kiosk timings, desktop detection, idle and activity watchers                                  |
+
+## Data model
+
+```
+HallLayout            one per hall, matched by hallName (must equal swimmingHallName)
+└─ PoolArea           one pool: a rectangle in metres
+   ├─ resourceId      the "koko allas" (whole pool) resource
+   ├─ dividers?       strips drawn across the pool (the 50 m bridge)
+   ├─ season?         outdoor pools: months in use, otherwise shown closed
+   └─ PoolCell[]      the coloured pieces: lanes, parts or the whole pool
+      ├─ x, y, w, h   rectangle in metres
+      ├─ label        text drawn on the cell ("1", "A", "")
+      ├─ resourceId   the resource opened in Espoo's calendar
+      └─ covers[]     every resource whose booking blocks this cell
+```
+
+### Coordinates
+
+All values are **metres**:
+
+- `x` grows to the right and `y` grows downwards.
+- The origin is the top left corner of the hall's drawing.
+- The 3D scene maps layout `x` to world x and layout `y` to world z (depth).
+  Height is world y.
+
+One lane is `LANE = 2.5` m wide. Pool sizes come from Espoo's unit pages
+(espoo.fi/en/units/…). Where a width isn't published, it's the lane count × 2.5 m.
+
+### `covers`: why one cell has several resource IDs
+
+Espoo's booking system (Enkora) has nested resources. For a 50 m pool:
+
+```
+50 m, koko allas (1428)
+├─ 50 m lanes 1–8 (1429–1436)
+├─ 25 m, koko allas (1419) → 25 m lanes 1–8 (1420–1427)
+└─ 23 m, koko allas (1414) → 23 m lanes A–D (1415–1418)
+```
+
+A booking on any of these blocks part of the water. So the 25 m half of lane 3
+"covers" its own 25 m lane, the whole 25 m section, 50 m lane 3 and the whole
+pool. A cell is **reserved** when any booking whose `resource_ids_used` contains
+one of its `covers` IDs runs at the chosen time.
+
+**Every covered ID is queried.** Asking the API only for the parent (whole
+pool) returns just one of several parallel lane bookings.
+`getLayoutQueryIds()` collects the IDs from all cells.
+
+### Statuses
+
+- **closed**: the hall is shut (`opening` in `swimming-halls-data.ts`), or the
+  pool is out of `season`.
+- **reserved**: a booking (other than free practice) occupies the cell.
+- **free**: anything else. `until` holds the next change.
+
+## Helpers for drawing pools
+
+| Helper       | Use for                                               | Cells                                                           |
+| ------------ | ----------------------------------------------------- | --------------------------------------------------------------- |
+| `lanePool`   | A pool with lanes the full length                     | one per lane, stacked downwards                                 |
+| `bridgePool` | A 50 m pool with a movable bridge                     | per lane: a 25 m part (left), a 2 m bridge, a 23 m part (right) |
+| `partsPool`  | A pool split into parts (teaching pools, diving pool) | `columns` side by side, or `rows` stacked                       |
+| `singlePool` | A pool booked only as a whole                         | one cell, no label                                              |
+
+`range(from, count)` builds consecutive ID lists: `range(1429, 8)` → `1429…1436`.
+
+## Finding resource IDs
+
+List every resource in service 10 (swimming) with its parent and children:
+
+```
+https://espoovaraukset.espoo.fi/espoovaraukset/call/asiointi/getcalendarregionlocationresourcebyservice?input_format=json&output_format=json&content=[{"service_id":10}]
+```
+
+Check a day's bookings for some IDs, the same call the app makes:
+
+```
+https://espoovaraukset.espoo.fi/espoovaraukset/call/asiointi/getreservationevents?input_format=json&output_format=json&content=[{"service_id":"10","resource_id":"1428,1429","date":"2026-12-15"}]
+```
+
+The public calendar shows one resource visually:
+`https://espoovaraukset.espoo.fi/espoovaraukset/ng/shop/public-calendar?service=10&view=week&resource=<id>`.
+Use it to confirm what an ID is.
+
+## Adding or changing a hall
+
+1. Add or edit an entry in `hallLayouts` (`lib/pool-layouts.ts`). `hallName`
+   must match `swimmingHallName` in `lib/swimming-halls-data.ts` exactly.
+2. Place the pools with the helpers. Keep **at least 4 m of empty space above
+   every pool**: its name label sits on the top rim, and in 3D the raised
+   blocks of the pool behind can hide it. Keep ~3 m between pools side by side.
+3. Fill `covers` with every resource whose booking blocks the cell (the helpers
+   do this). Then run the tests: `tests/lib/pool-map.test.ts` checks that
+   every layout's IDs are unique and its cells stay inside their pools.
+4. Check it in the browser:
+   - open the hall's map, compare an hour against Espoo's public calendar,
+     and try both 3D and 2D;
+   - start kiosk mode (header button) to see it full screen.
+
+## 3D rendering notes
+
+These constants live in `PoolMapCanvas.tsx`:
+
+- `CELL_HEIGHT`: how tall a cell stands. Reserved = 1.1 m, so booked lanes rise
+  out of the water as blocks. Free cells lie flat and half transparent over
+  the animated water.
+- Camera: a perspective camera 52° above the horizon. On every resize it backs
+  off until the projected corners of the hall fit (`fitCameras`). Kiosk mode
+  sways it ±24° (`autoRotate`) and leaves extra margin for that.
+- `2d` view: the same scene from straight above with an orthographic camera.
+  All cells lie flat, as in the original map.
+- Labels are HTML, positioned each frame by projecting 3D anchor points, so
+  they stay sharp at any size. Pool names anchor to the top-left rim and lane
+  labels to each cell's left end.
+- With `prefers-reduced-motion`, the water stops moving, the camera stops
+  swaying and blocks don't animate; frames render only when something changes.
+
+## Kiosk mode
+
+- **Start**: the header button (it also asks for full screen), or after
+  `KIOSK_IDLE_MS` = 60 s without input. Idle start only happens on desktop
+  screens: `(min-width: 1024px) and (hover: hover) and (pointer: fine)`.
+  Phones and tablets never start it by themselves.
+- **Slides**: one hall every `KIOSK_SLIDE_MS` = 15 s. Each slide shows:
+  - the 3D map;
+  - per-pool free counts, a bar per lane/part and the next change;
+  - a clock.
+    All halls' bookings load at once and refresh every 5 minutes.
+- **Exit**: any key, click, touch, scroll or a mouse move over 24 px. Leaving
+  full screen also exits. Input in the first 1.5 s is ignored, so the click
+  that started kiosk mode doesn't end it.
+
+## Known limits and ideas for the layout redesign
+
+- Positions and proportions are approximate. Pools are placed where they fit
+  the drawing well, not where they are in the building.
+- In Leppävaara, labels of neighbouring pools can overlap in 3D:
+  - the teaching pool's name sits near the large pool's bottom lanes;
+  - the diving pool's part labels are long.
+    More spacing or shorter part labels would help.
+- Olari has no pool layout. Its only bookable resource is the gym.
+- Possible redesign directions:
+  - real proportions from building plans;
+  - deck features (stairs, slides, sauna doors) as non-bookable shapes;
+  - pool depth shown by water colour;
+  - per-pool camera presets for kiosk mode.

@@ -7,6 +7,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { NotificationToggle } from '@/components/NotificationToggle';
 import { BottomNav } from '@/components/BottomNav';
 import { MobileMenu } from '@/components/MobileMenu';
+import { KioskButton } from '@/components/kiosk/KioskButton';
 import { useTranslations, useLocale } from 'next-intl';
 import { type ReactElement, useMemo, useState, useEffect } from 'react';
 import { Info, Sparkles, MapPin, Loader2 } from 'lucide-react';
@@ -109,6 +110,7 @@ const Home = (): ReactElement => {
             {tNav('swimmingHalls')}
           </h1>
           <div className="flex items-center gap-1 sm:gap-2">
+            <KioskButton />
             <NotificationToggle />
             <div className="hidden md:flex items-center gap-1 sm:gap-2">
               <Link

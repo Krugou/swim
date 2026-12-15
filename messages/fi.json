@@ -230,6 +230,18 @@
     "listView": "Näytä listana",
     "freeCount": "{free}/{total} vapaana",
     "loading": "Ladataan varauksia",
-    "error": "Varauksia ei voitu ladata. Yritä myöhemmin uudelleen."
+    "error": "Varauksia ei voitu ladata. Yritä myöhemmin uudelleen.",
+    "viewMode": "Kartan näkymä"
+  },
+  "kiosk": {
+    "start": "Käynnistä kioskitila",
+    "title": "Allaskarttojen diaesitys",
+    "exit": "Poistu kioskitilasta",
+    "exitHint": "Liikuta hiirtä tai paina mitä tahansa näppäintä poistuaksesi",
+    "freeOf": "{free}/{total} vapaana",
+    "nextFree": "Ensimmäinen vapautuu klo {time}",
+    "nextBooked": "Seuraava varaus klo {time}",
+    "freeRestOfDay": "Vapaana loppupäivän",
+    "slide": "Halli {current}/{total}"
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getHallLayout, getLayoutQueryIds, hallLayouts } from '@/lib/pool-layouts';
-import { computeCellStates, parseBookings } from '@/lib/pool-status';
+import { computeCellStates, parseBookings, summarizePool } from '@/lib/pool-status';
 import type { EspooReservationEvent } from '@/lib/reservation-utils';
 import { swimmingHallData } from '@/lib/swimming-halls-data';
 
@@ -137,5 +137,28 @@ describe('computeCellStates', () => {
     expect(winter['lv-outdoor-lane-1']?.status).toBe('closed');
     expect(winter['lv-big-lane-1']?.status).toBe('free');
     expect(summer['lv-outdoor-lane-1']?.status).toBe('free');
+  });
+});
+
+describe('summarizePool', () => {
+  it('counts free and reserved cells and finds the next changes', () => {
+    const bookings = parseBookings([
+      event('16:00', '18:00', '1429'), // 50 m lane 1, both halves
+      event('17:30', '19:00', '1433'), // 50 m lane 5 later
+    ]);
+    const states = computeCellStates(matinkyla, bookings, at, true);
+    const pool = matinkyla.pools.find((p) => p.id === 'mk-50')!;
+    const summary = summarizePool(pool, states);
+
+    expect(summary).toMatchObject({ total: 16, reserved: 2, free: 14, closed: 0 });
+    expect(summary.nextFreeAt?.toISOString()).toBe('2026-12-15T16:00:00.000Z');
+    expect(summary.nextBookedAt?.toISOString()).toBe('2026-12-15T15:30:00.000Z');
+  });
+
+  it('counts everything closed when the hall is closed', () => {
+    const pool = matinkyla.pools[0]!;
+    const summary = summarizePool(pool, computeCellStates(matinkyla, [], at, false));
+
+    expect(summary).toMatchObject({ free: 0, reserved: 0, closed: pool.cells.length });
   });
 });

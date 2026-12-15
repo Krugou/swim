@@ -3,37 +3,54 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { getLayoutBounds, type HallLayout } from '@/lib/pool-layouts';
-import type { CellState } from '@/lib/pool-status';
+import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
+import { cn } from '@/lib/utils';
 
-const DECK_COLOR = '#cbd5e1';
-const WATER_COLOR = '#0284c7';
-const ROPE_COLOR = '#f8fafc';
-const BRIDGE_COLOR = '#334155';
+/**
+ * The pools as a small 3D scene. Layout metres map to the ground plane:
+ * layout x → world x, layout y → world z, height → world y.
+ *
+ * - '3d': tilted perspective camera; reserved cells rise as solid blocks.
+ * - '2d': the same scene seen straight from above (orthographic).
+ */
+export type PoolMapView = '2d' | '3d';
+
+const DECK_COLOR = '#d7dee6';
+const RIM_COLOR = '#f8fafc';
+const WATER_COLOR = '#0e7cc2';
+const ROPE_COLOR = '#f1f5f9';
+const BRIDGE_COLOR = '#475569';
 const SELECTED_COLOR = '#facc15';
-/** Room around the pools, in metres; the top leaves space for pool names. */
-const PAD = { top: 3.5, right: 1.5, bottom: 1.5, left: 1.5 };
-const CELL_GAP = 0.18;
 
-const vertexShader = /* glsl */ `
+const WATER_Y = 0.02;
+const RIM_HEIGHT = 0.35;
+const RIM_WIDTH = 0.45;
+const CELL_GAP = 0.16;
+/** Height of a cell by status: reserved lanes stand out of the water. */
+const CELL_HEIGHT: Record<CellStatus, number> = { free: 0.06, reserved: 1.1, closed: 0.08 };
+const CELL_OPACITY: Record<CellStatus, number> = { free: 0.5, reserved: 0.95, closed: 0.9 };
+/** Room around the pools in metres; the top leaves space for pool names. */
+const PAD = { top: 3.5, right: 1.5, bottom: 1.5, left: 1.5 };
+
+const waterVertexShader = /* glsl */ `
   varying vec2 vWorld;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
-    vWorld = world.xy;
+    vWorld = world.xz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
 
-// Flat status colour with a faint moving ripple, so the pools read as water
-const fragmentShader = /* glsl */ `
+// Water colour with soft moving ripples
+const waterFragmentShader = /* glsl */ `
   uniform vec3 uColor;
   uniform float uTime;
-  uniform float uHover;
   varying vec2 vWorld;
   void main() {
-    float ripple = sin(vWorld.x * 1.1 + uTime * 1.3) * sin(vWorld.y * 1.9 - uTime * 0.8);
-    vec3 color = uColor * (0.9 + 0.08 * ripple);
-    color = mix(color, vec3(1.0), uHover * 0.25);
+    float a = sin(vWorld.x * 0.9 + uTime * 1.1) * sin(vWorld.y * 1.6 - uTime * 0.7);
+    float b = sin((vWorld.x + vWorld.y) * 0.6 - uTime * 0.9);
+    vec3 color = uColor * (0.88 + 0.08 * a + 0.05 * b);
     gl_FragColor = vec4(color, 1.0);
   }
 `;
@@ -41,28 +58,65 @@ const fragmentShader = /* glsl */ `
 interface PoolMapCanvasProps {
   layout: HallLayout;
   states: Record<string, CellState>;
-  selectedCellId: string | null;
-  onSelect: (cellId: string | null) => void;
+  view?: PoolMapView;
+  selectedCellId?: string | null;
+  onSelect?: (cellId: string | null) => void;
+  /** Slowly sway the 3D camera (kiosk). Ignored for reduced motion. */
+  autoRotate?: boolean;
+  /** Fill the parent instead of keeping the layout's aspect ratio. */
+  fill?: boolean;
+  /** Larger labels for screens viewed from a distance. */
+  largeLabels?: boolean;
+  className?: string;
 }
 
-const plane = (x: number, y: number, w: number, h: number, z: number, material: THREE.Material) => {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-  // Layout y grows downwards; three.js y grows upwards
-  mesh.position.set(x + w / 2, -(y + h / 2), z);
-  return mesh;
+interface CellObject {
+  mesh: THREE.Mesh;
+  material: THREE.MeshStandardMaterial;
+  height: number;
+  targetHeight: number;
+}
+
+/** Colours each cell and sets the height it grows towards. */
+const applyStates = (
+  cells: Map<string, CellObject>,
+  states: Record<string, CellState>,
+  view: PoolMapView,
+) => {
+  for (const [cellId, cell] of cells) {
+    const status = states[cellId]?.status ?? 'closed';
+    cell.material.color.set(STATUS_COLORS[status]);
+    cell.material.opacity = CELL_OPACITY[status];
+    cell.targetHeight = view === '3d' ? CELL_HEIGHT[status] : CELL_HEIGHT.free;
+  }
 };
 
-export const PoolMapCanvas = ({ layout, states, selectedCellId, onSelect }: PoolMapCanvasProps) => {
+const box = (w: number, h: number, d: number, material: THREE.Material) =>
+  new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+
+export const PoolMapCanvas = ({
+  layout,
+  states,
+  view = '3d',
+  selectedCellId = null,
+  onSelect,
+  autoRotate = false,
+  fill = false,
+  largeLabels = false,
+  className,
+}: PoolMapCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const materialsRef = useRef(new Map<string, THREE.ShaderMaterial>());
-  const outlineRef = useRef<THREE.LineSegments | null>(null);
-  const renderRef = useRef<() => void>(() => {});
+  const cellsRef = useRef(new Map<string, CellObject>());
+  const selectedRef = useRef<string | null>(selectedCellId);
+  const requestRenderRef = useRef<() => void>(() => {});
   const onSelectRef = useRef(onSelect);
+  const labelRefs = useRef(new Map<string, HTMLSpanElement>());
+
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
 
-  const view = useMemo(() => {
+  const frame = useMemo(() => {
     const bounds = getLayoutBounds(layout);
     return {
       x: bounds.minX - PAD.left,
@@ -72,30 +126,51 @@ export const PoolMapCanvas = ({ layout, states, selectedCellId, onSelect }: Pool
     };
   }, [layout]);
 
-  // Build the scene once per layout
+  const labels = useMemo(
+    () => [
+      ...layout.pools.map((pool) => ({
+        key: `pool:${pool.id}`,
+        text: pool.name,
+        kind: 'pool' as const,
+        cellId: undefined,
+        anchor: new THREE.Vector3(pool.x - RIM_WIDTH, RIM_HEIGHT, pool.y - RIM_WIDTH - 0.3),
+      })),
+      ...layout.pools.flatMap((pool) =>
+        pool.cells
+          .filter((cell) => cell.label)
+          .map((cell) => ({
+            key: `cell:${cell.id}`,
+            text: cell.label,
+            kind: 'cell' as const,
+            cellId: cell.id,
+            anchor: new THREE.Vector3(cell.x + 0.35, 0, cell.y + cell.h / 2),
+          })),
+      ),
+    ],
+    [layout],
+  );
+
+  // Build the scene once per layout and view
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {
       return undefined;
     }
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const is3d = view === '3d';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.touchAction = 'manipulation';
-    container.prepend(renderer.domElement);
-
-    const camera = new THREE.OrthographicCamera(
-      view.x,
-      view.x + view.w,
-      -view.y,
-      -(view.y + view.h),
-      0.1,
-      100,
-    );
-    camera.position.z = 10;
+    renderer.shadowMap.enabled = is3d;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const canvas = renderer.domElement;
+    Object.assign(canvas.style, {
+      width: '100%',
+      height: '100%',
+      display: 'block',
+      touchAction: 'manipulation',
+    });
+    container.prepend(canvas);
 
     const scene = new THREE.Scene();
     const disposables: { dispose: () => void }[] = [];
@@ -104,46 +179,104 @@ export const PoolMapCanvas = ({ layout, states, selectedCellId, onSelect }: Pool
       return item;
     };
 
-    const deckMaterial = track(new THREE.MeshBasicMaterial({ color: DECK_COLOR }));
-    const waterMaterial = track(new THREE.MeshBasicMaterial({ color: WATER_COLOR }));
-    const ropeMaterial = track(new THREE.MeshBasicMaterial({ color: ROPE_COLOR }));
-    const bridgeMaterial = track(new THREE.MeshBasicMaterial({ color: BRIDGE_COLOR }));
+    // Light: soft sky light plus a sun that casts shadows from the blocks
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4a5c, is3d ? 1.6 : 2.6));
+    const sun = new THREE.DirectionalLight(0xffffff, is3d ? 1.6 : 0.6);
+    const cx = frame.x + frame.w / 2;
+    const cz = frame.y + frame.h / 2;
+    sun.position.set(cx - frame.w * 0.4, 40, cz + frame.h * 0.6);
+    sun.target.position.set(cx, 0, cz);
+    sun.castShadow = is3d;
+    const extent = Math.max(frame.w, frame.h);
+    Object.assign(sun.shadow.camera, {
+      left: -extent,
+      right: extent,
+      top: extent,
+      bottom: -extent,
+      near: 1,
+      far: 120,
+    });
+    sun.shadow.mapSize.set(2048, 2048);
+    scene.add(sun, sun.target);
 
+    // Deck under everything
+    const deckMaterial = track(
+      new THREE.MeshStandardMaterial({ color: DECK_COLOR, roughness: 0.9 }),
+    );
+    const deck = box(frame.w, 0.4, frame.h, deckMaterial);
+    deck.position.set(cx, -0.2, cz);
+    deck.receiveShadow = true;
+    track(deck.geometry);
+    scene.add(deck);
+
+    const rimMaterial = track(new THREE.MeshStandardMaterial({ color: RIM_COLOR, roughness: 0.6 }));
+    const ropeMaterial = track(
+      new THREE.MeshStandardMaterial({ color: ROPE_COLOR, roughness: 0.4 }),
+    );
+    const bridgeMaterial = track(
+      new THREE.MeshStandardMaterial({ color: BRIDGE_COLOR, roughness: 0.7 }),
+    );
+    const timeUniform = { value: 0 };
+    const waterMaterial = track(
+      new THREE.ShaderMaterial({
+        vertexShader: waterVertexShader,
+        fragmentShader: waterFragmentShader,
+        uniforms: { uColor: { value: new THREE.Color(WATER_COLOR) }, uTime: timeUniform },
+      }),
+    );
+
+    const cells = cellsRef.current;
+    cells.clear();
     const cellMeshes: THREE.Mesh[] = [];
-    const materials = materialsRef.current;
-    materials.clear();
-    const uniformsTime = { value: 0 };
+    const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
 
     for (const pool of layout.pools) {
-      const deck = plane(pool.x - 0.6, pool.y - 0.6, pool.w + 1.2, pool.h + 1.2, 0, deckMaterial);
-      const water = plane(pool.x, pool.y, pool.w, pool.h, 0.1, waterMaterial);
-      scene.add(deck, water);
-      track(deck.geometry);
-      track(water.geometry);
+      const water = new THREE.Mesh(track(new THREE.PlaneGeometry(pool.w, pool.h)), waterMaterial);
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(pool.x + pool.w / 2, WATER_Y, pool.y + pool.h / 2);
+      scene.add(water);
+
+      // Raised edge around the pool
+      const rims: [number, number, number, number][] = [
+        [pool.x - RIM_WIDTH, pool.y - RIM_WIDTH, pool.w + RIM_WIDTH * 2, RIM_WIDTH],
+        [pool.x - RIM_WIDTH, pool.y + pool.h, pool.w + RIM_WIDTH * 2, RIM_WIDTH],
+        [pool.x - RIM_WIDTH, pool.y, RIM_WIDTH, pool.h],
+        [pool.x + pool.w, pool.y, RIM_WIDTH, pool.h],
+      ];
+      for (const [x, z, w, d] of rims) {
+        const rim = box(w, RIM_HEIGHT, d, rimMaterial);
+        rim.position.set(x + w / 2, RIM_HEIGHT / 2, z + d / 2);
+        rim.castShadow = is3d;
+        rim.receiveShadow = true;
+        track(rim.geometry);
+        scene.add(rim);
+      }
 
       for (const cell of pool.cells) {
         const material = track(
-          new THREE.ShaderMaterial({
-            vertexShader,
-            fragmentShader,
-            uniforms: {
-              uColor: { value: new THREE.Color(STATUS_COLORS.closed) },
-              uTime: uniformsTime,
-              uHover: { value: 0 },
-            },
+          new THREE.MeshStandardMaterial({
+            color: STATUS_COLORS.closed,
+            transparent: true,
+            opacity: CELL_OPACITY.closed,
+            roughness: 0.35,
+            metalness: 0.05,
           }),
         );
-        const mesh = plane(
-          cell.x + CELL_GAP,
-          cell.y + CELL_GAP,
-          cell.w - CELL_GAP * 2,
-          cell.h - CELL_GAP * 2,
-          0.2,
-          material,
+        const mesh = new THREE.Mesh(unitBox, material);
+        mesh.scale.set(cell.w - CELL_GAP * 2, CELL_HEIGHT.closed, cell.h - CELL_GAP * 2);
+        mesh.position.set(
+          cell.x + cell.w / 2,
+          WATER_Y + CELL_HEIGHT.closed / 2,
+          cell.y + cell.h / 2,
         );
+        mesh.castShadow = is3d;
         mesh.userData['cellId'] = cell.id;
-        track(mesh.geometry);
-        materials.set(cell.id, material);
+        cells.set(cell.id, {
+          mesh,
+          material,
+          height: CELL_HEIGHT.closed,
+          targetHeight: CELL_HEIGHT.closed,
+        });
         cellMeshes.push(mesh);
         scene.add(mesh);
       }
@@ -153,57 +286,169 @@ export const PoolMapCanvas = ({ layout, states, selectedCellId, onSelect }: Pool
         pool.cells.map((c) => c.y + c.h).filter((edge) => edge < pool.y + pool.h - 0.01),
       );
       for (const edge of rowEdges) {
-        const rope = plane(pool.x, edge - 0.06, pool.w, 0.12, 0.3, ropeMaterial);
+        const rope = box(pool.w, 0.14, 0.14, ropeMaterial);
+        rope.position.set(pool.x + pool.w / 2, WATER_Y + 0.07, edge);
         track(rope.geometry);
         scene.add(rope);
       }
 
       for (const divider of pool.dividers ?? []) {
-        const bridge = plane(divider.x, pool.y - 0.3, divider.w, pool.h + 0.6, 0.4, bridgeMaterial);
+        const bridge = box(divider.w, 0.55, pool.h + RIM_WIDTH * 2, bridgeMaterial);
+        bridge.position.set(divider.x + divider.w / 2, 0.275, pool.y + pool.h / 2);
+        bridge.castShadow = is3d;
+        bridge.receiveShadow = true;
         track(bridge.geometry);
         scene.add(bridge);
       }
     }
 
     const outline = new THREE.LineSegments(
-      track(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1))),
+      track(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1))),
       track(new THREE.LineBasicMaterial({ color: SELECTED_COLOR })),
     );
     outline.visible = false;
-    outline.position.z = 0.5;
     scene.add(outline);
-    outlineRef.current = outline;
 
-    const render = () => renderer.render(scene, camera);
-    renderRef.current = render;
+    // Cameras
+    const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    ortho.position.set(cx, 100, cz);
+    ortho.up.set(0, 0, -1);
+    ortho.lookAt(cx, 0, cz);
+    const perspective = new THREE.PerspectiveCamera(38, 1, 0.5, 400);
+    const camera: THREE.Camera = is3d ? perspective : ortho;
+    const target = new THREE.Vector3(cx, 0, cz);
+    const corners = [frame.x, frame.x + frame.w].flatMap((x) =>
+      [frame.y, frame.y + frame.h].flatMap((z) =>
+        [0, CELL_HEIGHT.reserved].map((y) => new THREE.Vector3(x, y, z)),
+      ),
+    );
+    const projected = new THREE.Vector3();
+    const elevation = THREE.MathUtils.degToRad(52);
+    let distance = 50;
+
+    const placePerspective = (azimuth: number) => {
+      const horizontal = distance * Math.cos(elevation);
+      perspective.position.set(
+        target.x + horizontal * Math.sin(azimuth),
+        distance * Math.sin(elevation),
+        target.z + horizontal * Math.cos(azimuth),
+      );
+      perspective.lookAt(target);
+    };
+
+    const fitCameras = (width: number, height: number) => {
+      const aspect = width / Math.max(height, 1);
+      // Orthographic: contain the frame, centred
+      const halfH = frame.w / aspect > frame.h ? frame.w / aspect / 2 : frame.h / 2;
+      const halfW = halfH * aspect;
+      Object.assign(ortho, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+      ortho.updateProjectionMatrix();
+      // Perspective: back off until the whole frame fits
+      perspective.aspect = aspect;
+      perspective.updateProjectionMatrix();
+      // Move the camera until the frame's corners just fit on screen (with room for the sway)
+      const margin = autoRotate ? 0.86 : 0.94;
+      for (let i = 0; i < 6; i += 1) {
+        placePerspective(0);
+        let extent = 0;
+        for (const corner of corners) {
+          projected.copy(corner).project(perspective);
+          extent = Math.max(extent, Math.abs(projected.x), Math.abs(projected.y));
+        }
+        distance *= extent / margin;
+      }
+    };
+
+    let width = 1;
+    let height = 1;
+    const placeLabels = () => {
+      for (const label of labels) {
+        const element = labelRefs.current.get(label.key);
+        if (!element) {
+          continue;
+        }
+        projected.copy(label.anchor);
+        if (label.cellId) {
+          projected.y = WATER_Y + (cells.get(label.cellId)?.height ?? 0) + 0.05;
+        }
+        projected.project(camera);
+        const x = ((projected.x + 1) / 2) * width;
+        const y = ((1 - projected.y) / 2) * height;
+        element.style.transform = `translate(${x}px, ${y}px)`;
+      }
+    };
+
+    const updateOutline = () => {
+      const id = selectedRef.current;
+      const cell = id ? cells.get(id) : undefined;
+      outline.visible = Boolean(cell);
+      if (cell) {
+        outline.scale.set(cell.mesh.scale.x + 0.1, cell.height + 0.1, cell.mesh.scale.z + 0.1);
+        outline.position.set(cell.mesh.position.x, WATER_Y + cell.height / 2, cell.mesh.position.z);
+      }
+    };
+
+    const clock = new THREE.Clock();
+    let animationFrame = 0;
+
+    const tick = () => {
+      animationFrame = 0;
+      const elapsed = clock.getElapsedTime();
+      let growing = false;
+
+      // Grow and shrink cells towards their status height
+      for (const cell of cells.values()) {
+        const diff = cell.targetHeight - cell.height;
+        if (Math.abs(diff) > 0.002 && !reducedMotion) {
+          cell.height += diff * 0.12;
+          growing = true;
+        } else {
+          cell.height = cell.targetHeight;
+        }
+        cell.mesh.scale.y = cell.height;
+        cell.mesh.position.y = WATER_Y + cell.height / 2;
+      }
+
+      if (is3d) {
+        placePerspective(autoRotate && !reducedMotion ? Math.sin(elapsed * 0.12) * 0.42 : 0);
+      }
+      if (!reducedMotion) {
+        timeUniform.value = elapsed;
+      }
+      updateOutline();
+      renderer.render(scene, camera);
+      placeLabels();
+
+      // Water and camera keep moving; with reduced motion render only on demand
+      if (!reducedMotion || growing) {
+        animationFrame = requestAnimationFrame(tick);
+      }
+    };
+
+    const requestRender = () => {
+      if (!animationFrame) {
+        animationFrame = requestAnimationFrame(tick);
+      }
+    };
+    requestRenderRef.current = requestRender;
 
     const resize = () => {
-      renderer.setSize(container.clientWidth, container.clientHeight, false);
-      render();
+      width = container.clientWidth;
+      height = container.clientHeight;
+      renderer.setSize(width, height, false);
+      fitCameras(width, height);
+      requestRender();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     resize();
-
-    // Gentle ripple animation, skipped for users who prefer reduced motion
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let frame = 0;
-    const clock = new THREE.Clock();
-    const animate = () => {
-      uniformsTime.value = clock.getElapsedTime();
-      render();
-      frame = requestAnimationFrame(animate);
-    };
-    if (!reducedMotion) {
-      frame = requestAnimationFrame(animate);
-    }
 
     // Picking
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let hovered: string | null = null;
     const pick = (event: PointerEvent): string | null => {
-      const rect = renderer.domElement.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
@@ -214,30 +459,25 @@ export const PoolMapCanvas = ({ layout, states, selectedCellId, onSelect }: Pool
       if (hovered === cellId) {
         return;
       }
-      if (hovered) {
-        const previous = materials.get(hovered);
-        if (previous?.uniforms['uHover']) {
-          previous.uniforms['uHover'].value = 0;
-        }
-      }
+      cells.get(hovered ?? '')?.material.emissive.setScalar(0);
       hovered = cellId;
-      const material = cellId ? materials.get(cellId) : undefined;
-      if (material?.uniforms['uHover']) {
-        material.uniforms['uHover'].value = 1;
-      }
-      renderer.domElement.style.cursor = cellId ? 'pointer' : 'default';
-      render();
+      cells.get(cellId ?? '')?.material.emissive.setScalar(0.18);
+      canvas.style.cursor = cellId ? 'pointer' : 'default';
+      requestRender();
     };
-    const onPointerMove = (event: PointerEvent) => setHover(pick(event));
+    const onPointerMove = (event: PointerEvent) => {
+      if (onSelectRef.current) {
+        setHover(pick(event));
+      }
+    };
     const onPointerLeave = () => setHover(null);
-    const onPointerUp = (event: PointerEvent) => onSelectRef.current(pick(event));
-    const canvas = renderer.domElement;
+    const onPointerUp = (event: PointerEvent) => onSelectRef.current?.(pick(event));
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerleave', onPointerLeave);
     canvas.addEventListener('pointerup', onPointerUp);
 
     return () => {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(animationFrame);
       observer.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
@@ -245,71 +485,66 @@ export const PoolMapCanvas = ({ layout, states, selectedCellId, onSelect }: Pool
       disposables.forEach((item) => item.dispose());
       renderer.dispose();
       canvas.remove();
-      materials.clear();
-      outlineRef.current = null;
-      renderRef.current = () => {};
+      cells.clear();
+      requestRenderRef.current = () => {};
     };
-  }, [layout, view]);
+  }, [layout, view, frame, labels, autoRotate]);
 
-  // Recolour cells when the states change
+  // Recolour and resize cells when the states change (also after a rebuild)
   useEffect(() => {
-    for (const [cellId, material] of materialsRef.current) {
-      const status = states[cellId]?.status ?? 'closed';
-      (material.uniforms['uColor']?.value as THREE.Color | undefined)?.set(STATUS_COLORS[status]);
-    }
-    renderRef.current();
-  }, [states]);
+    applyStates(cellsRef.current, states, view);
+    requestRenderRef.current();
+  }, [states, view, layout, autoRotate]);
 
-  // Move the selection outline
   useEffect(() => {
-    const outline = outlineRef.current;
-    if (!outline) {
-      return;
-    }
-    const cell = layout.pools.flatMap((p) => p.cells).find((c) => c.id === selectedCellId);
-    outline.visible = Boolean(cell);
-    if (cell) {
-      outline.scale.set(cell.w, cell.h, 1);
-      outline.position.set(cell.x + cell.w / 2, -(cell.y + cell.h / 2), 0.5);
-    }
-    renderRef.current();
-  }, [layout, selectedCellId]);
-
-  const toPercent = (x: number, y: number) => ({
-    left: `${((x - view.x) / view.w) * 100}%`,
-    top: `${((y - view.y) / view.h) * 100}%`,
-  });
+    selectedRef.current = selectedCellId;
+    requestRenderRef.current();
+  }, [selectedCellId]);
 
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden rounded-xl bg-muted/40"
-      style={{ aspectRatio: `${view.w} / ${view.h}` }}
+      className={cn(
+        'relative w-full overflow-hidden rounded-xl bg-slate-900/40',
+        fill ? 'h-full' : 'max-h-[62vh]',
+        className,
+      )}
+      style={
+        fill ? undefined : { aspectRatio: `${frame.w} / ${frame.h * (view === '3d' ? 0.8 : 1)}` }
+      }
     >
-      {/* Labels as HTML so they stay sharp and readable at any size */}
+      {/* Labels are HTML so they stay sharp; positions follow the camera */}
       <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
-        {layout.pools.map((pool) => (
+        {labels.map((label) => (
           <span
-            key={pool.id}
-            className="absolute -translate-y-full whitespace-nowrap pb-0.5 text-[10px] font-semibold text-foreground sm:text-xs"
-            style={toPercent(pool.x, pool.y - 0.6)}
+            key={label.key}
+            ref={(element) => {
+              if (element) {
+                labelRefs.current.set(label.key, element);
+              } else {
+                labelRefs.current.delete(label.key);
+              }
+            }}
+            className="absolute left-0 top-0 will-change-transform"
           >
-            {pool.name}
+            <span
+              className={cn(
+                'block whitespace-nowrap font-bold leading-none',
+                label.kind === 'pool'
+                  ? cn(
+                      '-translate-y-full rounded bg-slate-900/70 px-1.5 py-0.5 text-white',
+                      largeLabels ? 'text-lg' : 'text-[10px] sm:text-xs',
+                    )
+                  : cn(
+                      '-translate-y-1/2 pl-0.5 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]',
+                      largeLabels ? 'text-sm' : 'text-[9px] sm:text-[11px]',
+                    ),
+              )}
+            >
+              {label.text}
+            </span>
           </span>
         ))}
-        {layout.pools.flatMap((pool) =>
-          pool.cells
-            .filter((cell) => cell.label)
-            .map((cell) => (
-              <span
-                key={cell.id}
-                className="absolute -translate-y-1/2 whitespace-nowrap pl-1 text-[9px] font-bold leading-none text-white drop-shadow sm:text-[11px]"
-                style={toPercent(cell.x, cell.y + cell.h / 2)}
-              >
-                {cell.label}
-              </span>
-            )),
-        )}
       </div>
     </div>
   );

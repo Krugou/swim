@@ -123,3 +123,35 @@ export const computeCellStates = (
   }
   return states;
 };
+
+export interface PoolSummary {
+  total: number;
+  free: number;
+  reserved: number;
+  closed: number;
+  /** Earliest time a currently reserved cell frees up. */
+  nextFreeAt?: Date;
+  /** Earliest time a currently free cell gets booked. */
+  nextBookedAt?: Date;
+}
+
+/** Counts a pool's cells by status and finds the next change, for the kiosk view. */
+export const summarizePool = (pool: PoolArea, states: Record<string, CellState>): PoolSummary => {
+  const summary: PoolSummary = { total: pool.cells.length, free: 0, reserved: 0, closed: 0 };
+  for (const cell of pool.cells) {
+    const state = states[cell.id];
+    const status = state?.status ?? 'closed';
+    summary[status] += 1;
+    const until = state?.until;
+    if (!until) {
+      continue;
+    }
+    if (status === 'reserved' && (!summary.nextFreeAt || until < summary.nextFreeAt)) {
+      summary.nextFreeAt = until;
+    }
+    if (status === 'free' && (!summary.nextBookedAt || until < summary.nextBookedAt)) {
+      summary.nextBookedAt = until;
+    }
+  }
+  return summary;
+};

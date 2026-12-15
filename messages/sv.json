@@ -230,6 +230,18 @@
     "listView": "Visa som lista",
     "freeCount": "{free}/{total} lediga",
     "loading": "Laddar bokningar",
-    "error": "Bokningarna kunde inte laddas. Försök igen senare."
+    "error": "Bokningarna kunde inte laddas. Försök igen senare.",
+    "viewMode": "Kartvy"
+  },
+  "kiosk": {
+    "start": "Starta kioskläge",
+    "title": "Bildspel med bassängkartor",
+    "exit": "Avsluta kioskläge",
+    "exitHint": "Rör musen eller tryck på valfri tangent för att avsluta",
+    "freeOf": "{free}/{total} lediga",
+    "nextFree": "Den första blir ledig kl. {time}",
+    "nextBooked": "Nästa bokning kl. {time}",
+    "freeRestOfDay": "Ledig resten av dagen",
+    "slide": "Hall {current} av {total}"
   }
 }

@@ -9,6 +9,7 @@ import { InstallPrompt } from '@/components/InstallPrompt';
 import { notFound } from 'next/navigation';
 import { locales } from '@/lib/i18n/config';
 import { QueryClientProvider } from '@/components/QueryClientProvider';
+import { KioskProvider } from '@/components/kiosk/KioskProvider';
 import '../globals.css';
 
 export const metadata: Metadata = {
@@ -97,7 +98,7 @@ const RootLayout = async ({
             disableTransitionOnChange={false}
           >
             <NextIntlClientProvider messages={messages}>
-              {children}
+              <KioskProvider>{children}</KioskProvider>
               <Toaster />
               <InstallPrompt />
             </NextIntlClientProvider>

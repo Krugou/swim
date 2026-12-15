@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { AlertCircle, ExternalLink, LayoutGrid, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -10,9 +9,10 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { checkIsOpen } from '@/lib/opening-hours';
-import { getHallLayout, getLayoutQueryIds, type HallLayout } from '@/lib/pool-layouts';
-import { computeCellStates, parseBookings, type CellStatus } from '@/lib/pool-status';
-import { fetchEspooEvents, helsinkiDateString } from '@/lib/reservation-utils';
+import { useHallBookings } from '@/lib/hooks/use-hall-bookings';
+import { getHallLayout, type HallLayout } from '@/lib/pool-layouts';
+import { computeCellStates, type CellStatus } from '@/lib/pool-status';
+import type { PoolMapView } from '@/components/pool-map/PoolMapCanvas';
 import { reservationUrl } from '@/lib/swimming-halls-data';
 import { cn } from '@/lib/utils';
 
@@ -52,19 +52,12 @@ const PoolMapContent = ({ layout, opening }: PoolMapContentProps) => {
   const [now] = useState(() => new Date());
   const [stopIndex, setStopIndex] = useState(0);
   const [selectedCellId, setSelectedCellId] = useState<string | null>(null);
-
-  const date = helsinkiDateString(now);
-  const resourceIds = getLayoutQueryIds(layout).join(',');
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['pool-map', resourceIds, date],
-    queryFn: () => fetchEspooEvents(resourceIds, date),
-    refetchInterval: 5 * 60 * 1000,
-  });
+  const [view, setView] = useState<PoolMapView>('3d');
+  const { bookings, isLoading, error } = useHallBookings(layout, now);
 
   const stops = useMemo(() => getTimeStops(now), [now]);
   const at = stops[stopIndex] ?? now;
   const hallOpen = checkIsOpen(opening, at);
-  const bookings = useMemo(() => parseBookings(data ?? []), [data]);
   const states = useMemo(
     () => computeCellStates(layout, bookings, at, hallOpen),
     [layout, bookings, at, hallOpen],
@@ -135,9 +128,30 @@ const PoolMapContent = ({ layout, opening }: PoolMapContentProps) => {
         <PoolMapCanvas
           layout={layout}
           states={states}
+          view={view}
           selectedCellId={selectedCellId}
           onSelect={setSelectedCellId}
         />
+        <div
+          className="absolute right-2 top-2 flex overflow-hidden rounded-lg border border-white/20 bg-slate-900/80 text-xs font-bold text-white"
+          role="group"
+          aria-label={t('viewMode')}
+        >
+          {(['3d', '2d'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setView(mode)}
+              aria-pressed={view === mode}
+              className={cn(
+                'px-2.5 py-1 uppercase transition-colors',
+                view === mode ? 'bg-primary text-primary-foreground' : 'hover:bg-white/10',
+              )}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
         {isLoading ? (
           <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/60">
             <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label={t('loading')} />
