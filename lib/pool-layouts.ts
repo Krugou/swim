@@ -317,9 +317,10 @@ export const hallLayouts: HallLayout[] = [
   },
   {
     hallName: 'Leppävaaran uimahalli',
-    // Order from the site owner's sketch: diving, therapy and teaching pools
-    // in a row at the back, the 25 m pool in front of them and the outdoor
-    // pool outside at the front. Gaps are estimates.
+    // Order from the site owner: the diving pool with the therapy pool in
+    // front of it on the left; the teaching pool with the 25 m pool in front
+    // of it on the right; the outdoor pool outside at the front. Gaps are
+    // estimates.
     pools: [
       // Diving pool 15 x 25 m: aqua-jogging strip, platforms, springboards
       partsPool({
@@ -338,12 +339,12 @@ export const hallLayouts: HallLayout[] = [
         ],
       }),
       // Therapy pool 10 x 17 m
-      singlePool('lv-therapy', 'Terapia-allas', 28, 0, 17, 10, '1413'),
+      singlePool('lv-therapy', 'Terapia-allas', 0, 19, 17, 10, '1413'),
       // Teaching pool 8 x 16 m, two parts
       partsPool({
         id: 'lv-teach',
         name: 'Opetusallas',
-        x: 48,
+        x: 29,
         y: 0,
         w: 16,
         h: 8,
@@ -357,8 +358,8 @@ export const hallLayouts: HallLayout[] = [
       lanePool({
         id: 'lv-big',
         name: 'Iso allas 25 m',
-        x: 0,
-        y: 19,
+        x: 29,
+        y: 12,
         length: 25,
         poolId: '1388',
         laneIds: range(1405, 8),
@@ -370,7 +371,7 @@ export const hallLayouts: HallLayout[] = [
           id: 'lv-outdoor',
           name: 'Maauimala',
           x: 0,
-          y: 43,
+          y: 36,
           length: 50,
           poolId: '1390',
           laneIds: range(1391, 10),

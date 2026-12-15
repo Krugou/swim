@@ -171,13 +171,13 @@ The gap between the pools and the teaching pool's exact position along the
 
 ## Leppävaara, from the site owner's sketch
 
-- **Back row, left to right:** diving pool (hyppyallas, three parts),
-  therapy pool and teaching pool.
-- **In front of them:** the 25 m pool with 8 lanes.
+- **Left:** the diving pool (hyppyallas, three parts), with the therapy pool
+  in front of it.
+- **Right:** the teaching pool, with the 25 m pool (8 lanes) in front of it.
 - **Outside, at the front:** the 50 m outdoor pool (maauimala), shown closed
   outside May–August.
 
-Gaps and the pools' positions within each row are estimates.
+Gaps and exact positions are estimates.
 
 ## Finding resource IDs
 
