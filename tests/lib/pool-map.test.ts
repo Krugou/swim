@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getHallLayout, getLayoutQueryIds, hallLayouts } from '@/lib/pool-layouts';
+import { getFeatureRect, getHallLayout, getLayoutQueryIds, hallLayouts } from '@/lib/pool-layouts';
 import { computeCellStates, parseBookings, summarizePool } from '@/lib/pool-status';
 import type { EspooReservationEvent } from '@/lib/reservation-utils';
 import { swimmingHallData } from '@/lib/swimming-halls-data';
@@ -42,6 +42,23 @@ describe('pool layouts', () => {
         expect(cell.y).toBeGreaterThanOrEqual(pool.y);
         expect(cell.x + cell.w).toBeLessThanOrEqual(pool.x + pool.w + 1e-9);
         expect(cell.y + cell.h).toBeLessThanOrEqual(pool.y + pool.h + 1e-9);
+      }
+    }
+  });
+
+  it('keeps pools and hall features from overlapping', () => {
+    for (const layout of hallLayouts) {
+      const rects = [
+        ...layout.pools.map((p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h })),
+        ...(layout.features ?? [])
+          .filter((f) => f.kind !== 'windows')
+          .map((f) => ({ id: f.id, ...getFeatureRect(f) })),
+      ];
+      for (const [i, a] of rects.entries()) {
+        for (const b of rects.slice(i + 1)) {
+          const overlaps = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+          expect(overlaps, `${a.id} overlaps ${b.id}`).toBe(false);
+        }
       }
     }
   });

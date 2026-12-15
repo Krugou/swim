@@ -28,10 +28,12 @@ document explains how they are built so they can be redesigned later.
 
 ```
 HallLayout            one per hall, matched by hallName (must equal swimmingHallName)
+├─ features?          non-bookable things: whirlpool, kidsPool, slide, windows
 └─ PoolArea           one pool: a rectangle in metres
    ├─ resourceId      the "koko allas" (whole pool) resource
    ├─ dividers?       strips drawn across the pool (the 50 m bridge)
    ├─ season?         outdoor pools: months in use, otherwise shown closed
+   ├─ rimColor?       edge colour when the real pool has one (Keski-Espoo's yellow therapy pool)
    └─ PoolCell[]      the coloured pieces: lanes, parts or the whole pool
       ├─ x, y, w, h   rectangle in metres
       ├─ label        text drawn on the cell ("1", "A", "")
@@ -88,6 +90,49 @@ pool) returns just one of several parallel lane bookings.
 | `singlePool` | A pool booked only as a whole                         | one cell, no label                                              |
 
 `range(from, count)` builds consecutive ID lists: `range(1429, 8)` → `1429…1436`.
+
+## Hall features
+
+`features` are drawn but can't be booked or clicked. They help people
+recognise the hall:
+
+| Kind        | Shape                           | Drawn as                                                                                  |
+| ----------- | ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `kidsPool`  | circle: `x`, `y` centre and `r` | water disc with a round rim (`rimColor`)                                                  |
+| `whirlpool` | circle                          | lighter blue water with a white rim                                                       |
+| `slide`     | rectangle                       | red tower and a chute sloping towards +y                                                  |
+| `windows`   | thin rectangle                  | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools |
+
+Features count towards the map's bounds. Tests check that pools and features
+don't overlap (windows excepted).
+
+## Keski-Espoo, worked out from photos
+
+Espoo publishes the pool list (espoo.fi/en/units/39363):
+
+- a 25 m pool with 4 lanes;
+- a 12.5 m teaching pool and a 12.5 m therapy pool;
+- a children's pool (0.23 m deep);
+- a whirlpool.
+
+The booking system has the same bookable pools: iso allas (1374, lanes
+1379–1382), opetusallas (1376, parts 1377/1378) and terapia-allas (1383).
+
+The arrangement comes from four photos of the hall:
+
+1. **Two photos face each other down the lane pool.** In one the window wall
+   is on the right, in the other on the left. So the windows run along one
+   long side.
+2. **At one end, past the lanes, is a section without lane ropes,** separated
+   by a steel edge. That's the teaching pool, in line with the lanes.
+3. **At the other end is a yellow-tiled rectangular pool** with a rope across
+   and a handrail. That's the therapy pool, drawn with a yellow rim. The round
+   whirlpool sits beside it, away from the windows.
+4. **Along the window wall, past the pools,** stand the round children's pool
+   with a yellow rim and a small red slide.
+
+Widths, gaps and the exact positions of the round pools are estimates. Check
+them on site or against a floor plan when redesigning.
 
 ## Finding resource IDs
 

@@ -38,11 +38,31 @@ export interface PoolArea {
   dividers?: { x: number; w: number }[];
   /** Outdoor pools: only in use during these months (1–12, inclusive). */
   season?: { fromMonth: number; toMonth: number };
+  /** Colour of the pool edge when the real pool has a distinctive one (e.g. yellow tiles). */
+  rimColor?: string;
+}
+
+/**
+ * Things in the hall that cannot be booked but help people recognise the
+ * place: small pools, slides and the window wall. Circles use x/y as the
+ * centre and r as the radius; everything else is a rectangle.
+ */
+export interface HallFeature {
+  id: string;
+  kind: 'whirlpool' | 'kidsPool' | 'slide' | 'windows';
+  label?: string;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  r?: number;
+  rimColor?: string;
 }
 
 export interface HallLayout {
   hallName: string;
   pools: PoolArea[];
+  features?: HallFeature[];
 }
 
 const LANE = 2.5;
@@ -55,12 +75,19 @@ export const getLayoutQueryIds = (layout: HallLayout): string[] => [
   ...new Set(layout.pools.flatMap((pool) => pool.cells.flatMap((cell) => cell.covers))),
 ];
 
-/** Bounding box of all pools, in metres. */
+/** Rectangle covered by a feature, in metres. */
+export const getFeatureRect = (feature: HallFeature) =>
+  feature.r === undefined
+    ? { x: feature.x, y: feature.y, w: feature.w ?? 0, h: feature.h ?? 0 }
+    : { x: feature.x - feature.r, y: feature.y - feature.r, w: feature.r * 2, h: feature.r * 2 };
+
+/** Bounding box of all pools and features, in metres. */
 export const getLayoutBounds = (layout: HallLayout) => {
-  const minX = Math.min(...layout.pools.map((p) => p.x));
-  const minY = Math.min(...layout.pools.map((p) => p.y));
-  const maxX = Math.max(...layout.pools.map((p) => p.x + p.w));
-  const maxY = Math.max(...layout.pools.map((p) => p.y + p.h));
+  const rects = [...layout.pools, ...(layout.features ?? []).map(getFeatureRect)];
+  const minX = Math.min(...rects.map((r) => r.x));
+  const minY = Math.min(...rects.map((r) => r.y));
+  const maxX = Math.max(...rects.map((r) => r.x + r.w));
+  const maxY = Math.max(...rects.map((r) => r.y + r.h));
   return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
 };
 
@@ -377,33 +404,59 @@ export const hallLayouts: HallLayout[] = [
   },
   {
     hallName: 'Keski-Espoon uimahalli',
+    // Worked out from photos of the hall (see docs/pool-map.md):
+    // - One long line of water along the window wall: the teaching pool at one
+    //   end, then the 4-lane 25 m pool, then the yellow-tiled therapy pool.
+    // - The children's pool (round, yellow rim) and a small red slide stand by
+    //   the windows past the therapy pool; the round whirlpool is beside the
+    //   therapy pool on the side away from the windows.
+    // Sizes: 25 m x 4 lanes, teaching and therapy pools 12.5 m long (espoo.fi);
+    // widths and gaps are estimates.
     pools: [
-      // Large pool 25 m, 4 lanes
-      lanePool({
-        id: 'ke-big',
-        name: 'Iso allas 25 m',
-        x: 0,
-        y: 0,
-        length: 25,
-        poolId: '1374',
-        laneIds: range(1379, 4),
-      }),
-      // Teaching pool 12.5 m, two parts (width estimated)
+      // Teaching pool 12.5 m across the end of the lane pool, two parts
       partsPool({
         id: 'ke-teach',
         name: 'Opetusallas',
         x: 0,
-        y: 14.5,
-        w: 12.5,
-        h: 6,
+        y: 4,
+        w: 8,
+        h: 12.5,
         poolId: '1376',
         parts: [
           { id: '1377', label: '1' },
           { id: '1378', label: '2' },
         ],
+        direction: 'rows',
       }),
-      // Therapy pool 12.5 m (width estimated)
-      singlePool('ke-therapy', 'Terapia-allas', 14.5, 14.5, 12.5, 6, '1383'),
+      // Large pool 25 m, 4 lanes; lane 1 by the windows
+      lanePool({
+        id: 'ke-big',
+        name: 'Iso allas 25 m',
+        x: 10,
+        y: 5.25,
+        length: 25,
+        poolId: '1374',
+        laneIds: range(1379, 4),
+      }),
+      // Therapy pool 12.5 m, yellow tiles, at the other end of the lane pool
+      {
+        ...singlePool('ke-therapy', 'Terapia-allas', 37, 4, 8, 12.5, '1383'),
+        rimColor: '#facc15',
+      },
+    ],
+    features: [
+      { id: 'ke-windows', kind: 'windows', x: -1.5, y: -0.6, w: 56, h: 0.4 },
+      {
+        id: 'ke-kids',
+        kind: 'kidsPool',
+        label: 'Lastenallas',
+        x: 49.5,
+        y: 4.5,
+        r: 2.6,
+        rimColor: '#facc15',
+      },
+      { id: 'ke-slide', kind: 'slide', x: 52.8, y: 1.2, w: 1.4, h: 3.2 },
+      { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 49.5, y: 13.5, r: 1.8 },
     ],
   },
 ];

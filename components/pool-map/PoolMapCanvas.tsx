@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { getLayoutBounds, type HallLayout } from '@/lib/pool-layouts';
+import { getLayoutBounds, type HallFeature, type HallLayout } from '@/lib/pool-layouts';
 import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { cn } from '@/lib/utils';
@@ -22,6 +22,10 @@ const WATER_COLOR = '#0e7cc2';
 const ROPE_COLOR = '#f1f5f9';
 const BRIDGE_COLOR = '#475569';
 const SELECTED_COLOR = '#facc15';
+const WHIRLPOOL_COLOR = '#38bdf8';
+const SLIDE_COLOR = '#dc2626';
+const GLASS_COLOR = '#bae6fd';
+const WINDOW_HEIGHT = 2.6;
 
 const WATER_Y = 0.02;
 const RIM_HEIGHT = 0.35;
@@ -91,6 +95,11 @@ const applyStates = (
   }
 };
 
+const featureLabelAnchor = (feature: HallFeature) => {
+  const r = feature.r ?? 0;
+  return new THREE.Vector3(feature.x - r - RIM_WIDTH, RIM_HEIGHT, feature.y - r - RIM_WIDTH - 0.3);
+};
+
 const box = (w: number, h: number, d: number, material: THREE.Material) =>
   new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
 
@@ -135,6 +144,15 @@ export const PoolMapCanvas = ({
         cellId: undefined,
         anchor: new THREE.Vector3(pool.x - RIM_WIDTH, RIM_HEIGHT, pool.y - RIM_WIDTH - 0.3),
       })),
+      ...(layout.features ?? [])
+        .filter((feature) => feature.label)
+        .map((feature) => ({
+          key: `feature:${feature.id}`,
+          text: feature.label ?? '',
+          kind: 'pool' as const,
+          cellId: undefined,
+          anchor: featureLabelAnchor(feature),
+        })),
       ...layout.pools.flatMap((pool) =>
         pool.cells
           .filter((cell) => cell.label)
@@ -217,13 +235,28 @@ export const PoolMapCanvas = ({
       new THREE.MeshStandardMaterial({ color: BRIDGE_COLOR, roughness: 0.7 }),
     );
     const timeUniform = { value: 0 };
-    const waterMaterial = track(
-      new THREE.ShaderMaterial({
-        vertexShader: waterVertexShader,
-        fragmentShader: waterFragmentShader,
-        uniforms: { uColor: { value: new THREE.Color(WATER_COLOR) }, uTime: timeUniform },
-      }),
-    );
+    const makeWater = (color: string) =>
+      track(
+        new THREE.ShaderMaterial({
+          vertexShader: waterVertexShader,
+          fragmentShader: waterFragmentShader,
+          uniforms: { uColor: { value: new THREE.Color(color) }, uTime: timeUniform },
+        }),
+      );
+    const waterMaterial = makeWater(WATER_COLOR);
+    const rimMaterials = new Map<string, THREE.Material>();
+    const rimFor = (color?: string) => {
+      if (!color) {
+        return rimMaterial;
+      }
+      const existing = rimMaterials.get(color);
+      if (existing) {
+        return existing;
+      }
+      const material = track(new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+      rimMaterials.set(color, material);
+      return material;
+    };
 
     const cells = cellsRef.current;
     cells.clear();
@@ -244,7 +277,7 @@ export const PoolMapCanvas = ({
         [pool.x + pool.w, pool.y, RIM_WIDTH, pool.h],
       ];
       for (const [x, z, w, d] of rims) {
-        const rim = box(w, RIM_HEIGHT, d, rimMaterial);
+        const rim = box(w, RIM_HEIGHT, d, rimFor(pool.rimColor));
         rim.position.set(x + w / 2, RIM_HEIGHT / 2, z + d / 2);
         rim.castShadow = is3d;
         rim.receiveShadow = true;
@@ -302,6 +335,71 @@ export const PoolMapCanvas = ({
       }
     }
 
+    // Non-bookable features: round pools, the slide and the window wall
+    for (const feature of layout.features ?? []) {
+      if (feature.kind === 'kidsPool' || feature.kind === 'whirlpool') {
+        const r = feature.r ?? 1;
+        const water = new THREE.Mesh(
+          track(new THREE.CircleGeometry(r, 48)),
+          feature.kind === 'whirlpool' ? makeWater(WHIRLPOOL_COLOR) : waterMaterial,
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(feature.x, WATER_Y, feature.y);
+        scene.add(water);
+        const rim = new THREE.Mesh(
+          track(new THREE.TorusGeometry(r + 0.15, 0.28, 12, 64)),
+          rimFor(feature.rimColor),
+        );
+        rim.rotation.x = -Math.PI / 2;
+        rim.position.set(feature.x, RIM_HEIGHT * 0.6, feature.y);
+        rim.castShadow = is3d;
+        scene.add(rim);
+      } else if (feature.kind === 'slide') {
+        const w = feature.w ?? 1;
+        const h = feature.h ?? 3;
+        const slideMaterial = rimFor(SLIDE_COLOR);
+        // A short tower at the back and a chute sloping down towards the pool
+        const tower = box(w, 1.6, 0.8, slideMaterial);
+        tower.position.set(feature.x + w / 2, 0.8, feature.y + 0.4);
+        const length = Math.hypot(h, 1.4);
+        const chute = box(w * 0.8, 0.15, length, slideMaterial);
+        chute.position.set(feature.x + w / 2, 0.85, feature.y + h / 2 + 0.4);
+        chute.rotation.x = Math.atan2(1.4, h);
+        for (const part of [tower, chute]) {
+          part.castShadow = is3d;
+          track(part.geometry);
+          scene.add(part);
+        }
+      } else if (feature.kind === 'windows') {
+        const w = feature.w ?? 1;
+        const d = feature.h ?? 0.3;
+        const glass = box(
+          w,
+          WINDOW_HEIGHT,
+          d,
+          track(
+            new THREE.MeshStandardMaterial({
+              color: GLASS_COLOR,
+              transparent: true,
+              opacity: 0.35,
+              roughness: 0.1,
+              metalness: 0.3,
+            }),
+          ),
+        );
+        glass.position.set(feature.x + w / 2, WINDOW_HEIGHT / 2, feature.y + d / 2);
+        track(glass.geometry);
+        scene.add(glass);
+        // Window frames every 3 m
+        for (let fx = 0; fx <= w + 0.01; fx += 3) {
+          const frame = box(0.12, WINDOW_HEIGHT, d + 0.05, bridgeMaterial);
+          frame.position.set(feature.x + Math.min(fx, w), WINDOW_HEIGHT / 2, feature.y + d / 2);
+          track(frame.geometry);
+          scene.add(frame);
+        }
+      }
+    }
+
     const outline = new THREE.LineSegments(
       track(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1))),
       track(new THREE.LineBasicMaterial({ color: SELECTED_COLOR })),
@@ -319,7 +417,10 @@ export const PoolMapCanvas = ({
     const target = new THREE.Vector3(cx, 0, cz);
     const corners = [frame.x, frame.x + frame.w].flatMap((x) =>
       [frame.y, frame.y + frame.h].flatMap((z) =>
-        [0, CELL_HEIGHT.reserved].map((y) => new THREE.Vector3(x, y, z)),
+        [
+          0,
+          layout.features?.some((f) => f.kind === 'windows') ? WINDOW_HEIGHT : CELL_HEIGHT.reserved,
+        ].map((y) => new THREE.Vector3(x, y, z)),
       ),
     );
     const projected = new THREE.Vector3();
