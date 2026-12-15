@@ -243,7 +243,34 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     addShowers(feature.x, feature.y, w, d);
   }
 
+  // ---- Swirl pools: white foam arcs turning round the centre -------------
+  const swirls: THREE.Group[] = [];
+  const foamMaterial = track(
+    new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 }),
+  );
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'swirlPool' || feature.r === undefined) {
+      continue;
+    }
+    const group = new THREE.Group();
+    group.position.set(feature.x, waterY + 0.03, feature.y);
+    for (const [i, radius] of [0.35, 0.6, 0.85].entries()) {
+      const arc = new THREE.Mesh(
+        track(new THREE.TorusGeometry(feature.r * radius, 0.07, 4, 24, Math.PI * 0.9)),
+        foamMaterial,
+      );
+      arc.rotation.x = -Math.PI / 2;
+      arc.rotation.z = (i * Math.PI * 2) / 3;
+      group.add(arc);
+    }
+    scene.add(group);
+    swirls.push(group);
+  }
+
   const updateSteam = (elapsed: number) => {
+    for (const swirl of swirls) {
+      swirl.rotation.y = -elapsed * 1.4;
+    }
     for (const puff of puffs) {
       // Each puff rises, swells, drifts and fades, then starts again
       const p = (elapsed * 0.3 + puff.offset) % 1;

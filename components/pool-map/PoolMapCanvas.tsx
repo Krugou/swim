@@ -104,7 +104,10 @@ const applyStates = (
 };
 
 const isSmallPool = (feature: HallFeature) =>
-  feature.kind === 'kidsPool' || feature.kind === 'whirlpool' || feature.kind === 'coldPool';
+  feature.kind === 'kidsPool' ||
+  feature.kind === 'whirlpool' ||
+  feature.kind === 'swirlPool' ||
+  feature.kind === 'coldPool';
 
 const featureLabelAnchor = (feature: HallFeature) => {
   if (feature.kind === 'room') {
@@ -285,7 +288,7 @@ export const PoolMapCanvas = ({
     const waterMaterial = makeWater(WATER_COLOR);
     const smallPoolWaters = new Map<string, THREE.Material>();
     const smallPoolWater = (kind: HallFeature['kind']) => {
-      if (kind === 'kidsPool') {
+      if (kind === 'kidsPool' || kind === 'swirlPool') {
         return waterMaterial;
       }
       const existing = smallPoolWaters.get(kind);
@@ -437,6 +440,31 @@ export const PoolMapCanvas = ({
         rim.position.set(feature.x, RIM_HEIGHT * 0.6, feature.y);
         rim.castShadow = is3d;
         scene.add(rim);
+        if (feature.joinX !== undefined) {
+          // Channel into the neighbouring pool: water drawn over both rims so
+          // the two pools read as one body of water, with an edge either side
+          const from = feature.x + r * 0.8;
+          const length = feature.joinX + 0.3 - from;
+          const width = Math.min(2, r);
+          const channel = new THREE.Mesh(
+            track(new THREE.PlaneGeometry(length, width)),
+            smallPoolWater(feature.kind),
+          );
+          channel.rotation.x = -Math.PI / 2;
+          channel.position.set(from + length / 2, RIM_HEIGHT + 0.01, feature.y);
+          scene.add(channel);
+          for (const side of [-1, 1]) {
+            const edge = box(length, RIM_HEIGHT + 0.06, RIM_WIDTH * 0.6, rimFor(feature.rimColor));
+            edge.position.set(
+              from + length / 2,
+              (RIM_HEIGHT + 0.06) / 2,
+              feature.y + side * (width / 2 + RIM_WIDTH * 0.3),
+            );
+            edge.castShadow = is3d;
+            track(edge.geometry);
+            scene.add(edge);
+          }
+        }
       } else if (feature.kind === 'slide') {
         const w = feature.w ?? 1;
         const h = feature.h ?? 3;

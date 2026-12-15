@@ -50,7 +50,7 @@ export interface PoolArea {
  */
 export interface HallFeature {
   id: string;
-  kind: 'whirlpool' | 'kidsPool' | 'coldPool' | 'slide' | 'windows' | 'room';
+  kind: 'whirlpool' | 'swirlPool' | 'kidsPool' | 'coldPool' | 'slide' | 'windows' | 'room';
   label?: string;
   x: number;
   y: number;
@@ -62,6 +62,8 @@ export interface HallFeature {
   saunas?: number;
   /** Rooms: how many steam saunas (höyrysauna) to draw next to them. */
   steamSaunas?: number;
+  /** Round pools: a water channel to the right, joining the pool that starts at this x. */
+  joinX?: number;
   /** Rooms: put the label on the deck in front instead of on the roof. */
   labelBelow?: boolean;
 }
@@ -559,9 +561,20 @@ export const hallLayouts: HallLayout[] = [
         rimColor: '#facc15',
       },
       { id: 'ke-slide', kind: 'slide', x: 7, y: 17.4, w: 1.2, h: 3 },
-      // Two whirlpools in the gap between the teaching pool and the lanes
+      // In the gap between the teaching pool and the lanes: a small whirlpool
+      // by the windows and a larger round swirl pool next to the lanes
+      // (site owner's sketch)
       { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 2.4, r: 1.8 },
-      { id: 'ke-whirl-2', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 8.4, r: 1.8 },
+      // Joined to the big pool by a short channel (site owner)
+      {
+        id: 'ke-swirl',
+        kind: 'swirlPool',
+        label: 'Pyörreallas',
+        x: 13,
+        y: 10.2,
+        r: 2.8,
+        joinX: 18,
+      },
       // Changing rooms under the big pool: men's on the left, women's on the
       // right, each with three saunas
       // (placement from the site owner)

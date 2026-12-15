@@ -100,6 +100,7 @@ recognise the hall:
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                                                                                                                                                                                     |
 | `whirlpool` | circle                                                              | lighter blue water with a white rim                                                                                                                                                                                                                   |
+| `swirlPool` | circle                                                              | pool water with white foam arcs turning round the centre                                                                                                                                                                                              |
 | `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                                                                                                                                                                            |
 | `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                                                                                                                                                                              |
 | `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools                                                                                                                                                             |
@@ -135,9 +136,11 @@ The arrangement comes from four photos of the hall:
    red slide sits **in front of the teaching pool**. It was first labelled a
    children's pool between the teaching pool and the lanes; the site owner
    corrected both the name and the place.
-5. **Two round whirlpools** sit in the gap between the teaching pool and the
-   start of the lanes, one by the windows and one below it (the site owner's
-   correction).
+5. **A small whirlpool (poreallas)** by the windows and **a larger round swirl
+   pool (pyörreallas)** next to the lanes sit in the gap between the teaching
+   pool and the big pool (the site owner's sketch). The swirl pool is drawn
+   with white foam arcs turning round its centre and is joined to the big pool
+   by a short channel (`joinX`).
 6. **Changing rooms** sit in front of the big pool: men's on the left and
    women's on the right, each with three saunas (site owner's placement).
 
