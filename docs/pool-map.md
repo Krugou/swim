@@ -96,12 +96,12 @@ pool) returns just one of several parallel lane bookings.
 `features` are drawn but can't be booked or clicked. They help people
 recognise the hall:
 
-| Kind        | Shape                           | Drawn as                                                                                  |
-| ----------- | ------------------------------- | ----------------------------------------------------------------------------------------- |
-| `kidsPool`  | circle: `x`, `y` centre and `r` | water disc with a round rim (`rimColor`)                                                  |
-| `whirlpool` | circle                          | lighter blue water with a white rim                                                       |
-| `slide`     | rectangle                       | red tower and a chute sloping towards +y                                                  |
-| `windows`   | thin rectangle                  | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools |
+| Kind        | Shape                                                               | Drawn as                                                                                  |
+| ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                         |
+| `whirlpool` | circle                                                              | lighter blue water with a white rim                                                       |
+| `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                  |
+| `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools |
 
 Features count towards the map's bounds. Tests check that pools and features
 don't overlap (windows excepted).
@@ -133,6 +133,23 @@ The arrangement comes from four photos of the hall:
 
 Widths, gaps and the exact positions of the round pools are estimates. Check
 them on site or against a floor plan when redesigning.
+
+## Matinkylä, from the architects' drawing
+
+Source: a cut-away drawing by Arkkitehtitoimisto Lehto Peltonen Valkama,
+published by HS when the hall opened in 2022.
+
+- **50 m pool (kuntouintiallas):** 8 lanes across the front of the hall. A
+  raisable platform splits it into two 25 m pools. The booking system models
+  them as the 25 m and 23 m sections either side of the 2 m bridge.
+- **Teaching pool and wading pool:** both behind the 50 m pool, towards the
+  left end; the wading pool (kahluuallas) is in the corner. The wading pool
+  can't be booked, so it is drawn as a rectangular `kidsPool` feature.
+- **Multi-purpose pool (monitoimiallas):** under the café at the right end,
+  by the main entrance. It is the pool booked as "terapia-allas" (1443), so
+  the map labels it "Monitoimiallas (terapia)".
+
+The gaps between pools and the wading pool's size are estimates.
 
 ## Finding resource IDs
 
