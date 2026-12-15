@@ -108,6 +108,8 @@ recognise the hall:
 | `lifeguard`   | 1 × 1 m rectangle                                                   | a tall white chair; in kiosk mode a lifeguard sits on it, looking around                                                                                                                                                                              |
 | `divingBoard` | rectangle from the tip over the water to the deck                   | a blue board (or a thicker platform when `h` > 1 m) at `elevation` metres on a grey tower; may overlap its pool                                                                                                                                       |
 | `cafe`        | rectangle                                                           | a wooden floor with a counter and round tables                                                                                                                                                                                                        |
+| `gym`         | rectangle                                                           | a dark rubber floor with rows of machines                                                                                                                                                                                                             |
+| `entrance`    | rectangle                                                           | a doorway with glass doors and a mat                                                                                                                                                                                                                  |
 
 Features count towards the map's bounds. Tests check that pools and features
 don't overlap (windows excepted).
@@ -213,6 +215,17 @@ The gap between the pools and the teaching pool's exact position along the
   placement).
 
 Gaps and exact positions are estimates.
+
+## Entrances and gyms (site owner's placement)
+
+| Hall        | Entrance (Sisäänkäynti)                       | Gym (Kuntosali)                                                                   |
+| ----------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| Keski-Espoo | at the bottom, in front of the changing rooms | right of the therapy pool                                                         |
+| Matinkylä   | right of the café                             | right of the men's changing room                                                  |
+| Leppävaara  | right of the men's changing room              | under the 25 m pool (the outdoor pool moved down to make room)                    |
+| Espoonlahti | at the bottom                                 | two gyms at the bottom either side of the entrance: downstairs (HUR) and upstairs |
+
+Sizes and the gyms' exact shapes are estimates.
 
 ## Finding resource IDs
 

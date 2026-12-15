@@ -35,6 +35,10 @@ const BOARD_COLOR = '#38bdf8';
 const TOWER_COLOR = '#94a3b8';
 const CAFE_FLOOR_COLOR = '#b07a4f';
 const TABLE_COLOR = '#f8fafc';
+const GYM_FLOOR_COLOR = '#334155';
+const GYM_MACHINE_COLOR = '#1e293b';
+const GYM_ACCENT_COLOR = '#f97316';
+const ENTRANCE_COLOR = '#0f766e';
 const WINDOW_HEIGHT = 2.6;
 
 const WATER_Y = 0.02;
@@ -582,6 +586,68 @@ export const PoolMapCanvas = ({
           top.castShadow = is3d;
           scene.add(top, leg);
         }
+      } else if (feature.kind === 'gym') {
+        // Dark rubber floor with rows of machines and a weight rack
+        const w = feature.w ?? 6;
+        const d = feature.h ?? 4;
+        const floor = box(w, 0.08, d, rimFor(GYM_FLOOR_COLOR));
+        floor.position.set(feature.x + w / 2, 0.04, feature.y + d / 2);
+        floor.receiveShadow = true;
+        track(floor.geometry);
+        scene.add(floor);
+        const machine = track(new THREE.BoxGeometry(0.7, 0.9, 1.6));
+        const handle = track(new THREE.BoxGeometry(0.75, 0.08, 0.1));
+        const rows = Math.max(1, Math.floor((d - 0.6) / 2.4));
+        const columns = Math.max(1, Math.floor((w - 0.6) / 1.3));
+        for (let row = 0; row < rows; row += 1) {
+          for (let column = 0; column < columns; column += 1) {
+            const mx = feature.x + 0.8 + column * 1.3;
+            const mz = feature.y + 1.1 + row * 2.4;
+            const body = new THREE.Mesh(machine, rimFor(GYM_MACHINE_COLOR));
+            body.position.set(mx, 0.45, mz);
+            body.castShadow = is3d;
+            const grip = new THREE.Mesh(handle, rimFor(GYM_ACCENT_COLOR));
+            grip.position.set(mx, 1.0, mz - 0.7);
+            scene.add(body, grip);
+          }
+        }
+      } else if (feature.kind === 'entrance') {
+        // Doorway: a frame with glass doors and a mat in front
+        const w = feature.w ?? 4;
+        const d = feature.h ?? 2;
+        const mat = box(w, 0.04, d, rimFor(ENTRANCE_COLOR));
+        mat.position.set(feature.x + w / 2, 0.02, feature.y + d / 2);
+        track(mat.geometry);
+        scene.add(mat);
+        const frameMaterial = rimFor(TOWER_COLOR);
+        const posts: [number, number, number, number, number][] = [
+          [0.2, 2.4, 0.2, 0.1, 1.2],
+          [0.2, 2.4, 0.2, w - 0.1, 1.2],
+          [w, 0.25, 0.25, w / 2, 2.45],
+        ];
+        for (const [pw, ph, pd, px, py] of posts) {
+          const post = box(pw, ph, pd, frameMaterial);
+          post.position.set(feature.x + px, py, feature.y + 0.1);
+          post.castShadow = is3d;
+          track(post.geometry);
+          scene.add(post);
+        }
+        const doors = box(
+          w - 0.3,
+          2.2,
+          0.06,
+          track(
+            new THREE.MeshStandardMaterial({
+              color: GLASS_COLOR,
+              transparent: true,
+              opacity: 0.45,
+              roughness: 0.1,
+            }),
+          ),
+        );
+        doors.position.set(feature.x + w / 2, 1.1, feature.y + 0.1);
+        track(doors.geometry);
+        scene.add(doors);
       } else if (feature.kind === 'windows') {
         const w = feature.w ?? 1;
         const d = feature.h ?? 0.3;

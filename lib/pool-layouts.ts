@@ -60,7 +60,9 @@ export interface HallFeature {
     | 'room'
     | 'lifeguard'
     | 'divingBoard'
-    | 'cafe';
+    | 'cafe'
+    | 'gym'
+    | 'entrance';
   label?: string;
   x: number;
   y: number;
@@ -373,6 +375,10 @@ export const hallLayouts: HallLayout[] = [
         saunas: 2,
         labelBelow: true,
       },
+      // Entrance right of the café, gym right of the men's changing room
+      // (site owner's placement)
+      { id: 'mk-entrance', kind: 'entrance', label: 'Sisäänkäynti', x: 71, y: 31.5, w: 5, h: 4.5 },
+      { id: 'mk-gym', kind: 'gym', label: 'Kuntosali', x: 66, y: -7, w: 10, h: 5 },
     ],
   },
   {
@@ -431,7 +437,7 @@ export const hallLayouts: HallLayout[] = [
           id: 'lv-outdoor',
           name: 'Maauimala',
           x: 0,
-          y: 36,
+          y: 43,
           length: 50,
           poolId: '1390',
           laneIds: range(1391, 10),
@@ -474,6 +480,10 @@ export const hallLayouts: HallLayout[] = [
         saunas: 2,
         steamSaunas: 1,
       },
+      // Entrance right of the men's changing room, gym under the 25 m pool
+      // (site owner's placement)
+      { id: 'lv-entrance', kind: 'entrance', label: 'Sisäänkäynti', x: 69, y: 18, w: 5, h: 6 },
+      { id: 'lv-gym', kind: 'gym', label: 'Kuntosali', x: 29, y: 35.5, w: 25, h: 5.5 },
     ],
   },
   {
@@ -527,6 +537,11 @@ export const hallLayouts: HallLayout[] = [
       { id: 'el-guard', kind: 'lifeguard', x: 53, y: 20, w: 1, h: 1 },
       { id: 'el-men', kind: 'room', label: 'Miesten pukuhuone', x: -15, y: 14, w: 9, h: 9 },
       { id: 'el-women', kind: 'room', label: 'Naisten pukuhuone', x: -15, y: 25, w: 9, h: 9 },
+      // Entrance at the bottom between the two gyms: downstairs (HUR) and
+      // upstairs (site owner's placement)
+      { id: 'el-entrance', kind: 'entrance', label: 'Sisäänkäynti', x: 22, y: 37, w: 7, h: 3 },
+      { id: 'el-gym-down', kind: 'gym', label: 'Kuntosali (alakerta)', x: 2, y: 37, w: 17, h: 5 },
+      { id: 'el-gym-up', kind: 'gym', label: 'Kuntosali (yläkerta)', x: 32, y: 37, w: 17, h: 5 },
     ],
   },
   {
@@ -627,6 +642,10 @@ export const hallLayouts: HallLayout[] = [
         h: 6,
         saunas: 3,
       },
+      // Entrance at the bottom, gym right of the therapy pool
+      // (site owner's placement)
+      { id: 'ke-entrance', kind: 'entrance', label: 'Sisäänkäynti', x: 27.5, y: 27, w: 6, h: 3 },
+      { id: 'ke-gym', kind: 'gym', label: 'Kuntosali', x: 56, y: 4, w: 9, h: 12.5 },
     ],
   },
 ];
