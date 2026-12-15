@@ -42,10 +42,6 @@ export const swimmingHallData: SwimmingHall[] = [
         relatedLinkName: '50m, koko allas',
         url: '1428',
       },
-      {
-        relatedLinkName: 'Swim',
-        url: '1428,1443',
-      },
     ],
   },
   {
@@ -73,14 +69,6 @@ export const swimmingHallData: SwimmingHall[] = [
       {
         relatedLinkName: 'Iso allas, koko allas',
         url: '1388',
-      },
-      {
-        relatedLinkName: 'Swim',
-        url: '1413,1388',
-      },
-      {
-        relatedLinkName: 'Swim(summer)',
-        url: '1413,1390,1388',
       },
     ],
   },
@@ -129,10 +117,6 @@ export const swimmingHallData: SwimmingHall[] = [
       {
         relatedLinkName: 'Iso allas, koko allas',
         url: '1374',
-      },
-      {
-        relatedLinkName: 'Swim',
-        url: '1383,1374',
       },
     ],
   },
