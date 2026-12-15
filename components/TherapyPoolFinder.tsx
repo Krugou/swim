@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQueries } from '@tanstack/react-query';
 import { Loader2, MapPin, Waves } from 'lucide-react';
-import { swimmingHallData } from '@/lib/swimming-halls-data';
+import { reservationUrl, swimmingHallData } from '@/lib/swimming-halls-data';
 import { fetchReservationData } from '@/lib/hooks/use-reservation-data';
 import { calculateDistance, getUserLocation, type UserLocation } from '@/lib/location-service';
 import {
@@ -26,6 +26,7 @@ const therapyPools = swimmingHallData.flatMap((hall) =>
       resourceId: link.url,
       latitude: hall.latitude,
       longitude: hall.longitude,
+      opening: hall.opening,
     })),
 );
 
@@ -73,7 +74,7 @@ export const TherapyPoolFinder = () => {
       if (!data) {
         return;
       }
-      const slot = findNextSlot(data, now);
+      const slot = findNextSlot(data, now, undefined, undefined, pool.opening);
       if (slot) {
         candidates.push({
           ...slot,
@@ -95,6 +96,32 @@ export const TherapyPoolFinder = () => {
 
   const formatTime = (d: Date) =>
     d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const isTomorrow = (d: Date) => d.toDateString() !== new Date().toDateString();
+
+  /** "18:42–21:00", "from 06:00", with "tomorrow" when the slot is on the next day. */
+  const slotTime = (slot: TherapyCandidate) => {
+    const range = slot.end
+      ? t('slotRange', { start: formatTime(slot.start), end: formatTime(slot.end) })
+      : t('slotFrom', { start: formatTime(slot.start) });
+    return isTomorrow(slot.start) ? `${t('tomorrow')} ${range}` : range;
+  };
+
+  /** Hall status lines: closed until opening, closing time, today's hours. */
+  const hallStatus = (slot: TherapyCandidate): string[] => {
+    const hours = slot.hours;
+    if (!hours) {
+      return [];
+    }
+    const lines: string[] = [];
+    if (slot.startsAtOpening) {
+      lines.push(t('closedUntil', { time: formatTime(hours.open) }));
+    } else if (slot.end && slot.end.getTime() === hours.close.getTime()) {
+      lines.push(t('closesAt', { time: formatTime(hours.close) }));
+    }
+    const range = { open: formatTime(hours.open), close: formatTime(hours.close) };
+    lines.push(isTomorrow(hours.open) ? t('hoursTomorrow', range) : t('hoursToday', range));
+    return lines;
+  };
 
   return (
     <section className="mb-8 rounded-2xl border border-sky-600 bg-sky-50/50 p-6 dark:bg-sky-950/40">
@@ -140,9 +167,18 @@ export const TherapyPoolFinder = () => {
               <p className="font-semibold">
                 {best.kind === 'free-practice' ? '🎉 ' + t('freePractice') : '✓ ' + t('available')}
                 {' · '}
-                {t('startsAt')} {formatTime(best.start)}
-                {best.end ? ` ${t('until')} ${formatTime(best.end)}` : ''}
+                {slotTime(best)}
               </p>
+              {hallStatus(best).length > 0 ? (
+                <ul
+                  className="space-y-0.5 text-sm text-muted-foreground"
+                  data-testid="therapy-hall-status"
+                >
+                  {hallStatus(best).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
 
               <div className="space-y-1">
                 {userLocation ? (
@@ -161,7 +197,7 @@ export const TherapyPoolFinder = () => {
               </div>
 
               <a
-                href={`https://resurssivaraus.espoo.fi/liikunnantilavaraus/haku/?ResourceIDs=${best.resourceId}`}
+                href={`${reservationUrl}${best.resourceId}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block w-full rounded-xl bg-primary px-4 py-3 text-center font-bold text-primary-foreground hover:bg-primary/90"

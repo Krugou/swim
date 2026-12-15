@@ -103,8 +103,6 @@
     "find": "Find next therapy pool slot",
     "searching": "Searching therapy pools...",
     "none": "No therapy pool slot found for the next hours.",
-    "startsAt": "Starts",
-    "until": "until",
     "freePractice": "Free practice",
     "available": "Free slot",
     "yourLocation": "Your location",
@@ -112,7 +110,14 @@
     "gpsDenied": "Location unavailable. Weather and distance for your location are not shown.",
     "gpsChecking": "Checking your location...",
     "distance": "{km} km away",
-    "weatherSource": "Weather: Norwegian Meteorological Institute (MET Norway)"
+    "weatherSource": "Weather: Norwegian Meteorological Institute (MET Norway)",
+    "slotRange": "{start}–{end}",
+    "slotFrom": "from {start}",
+    "tomorrow": "tomorrow",
+    "closesAt": "Hall closes at {time}",
+    "closedUntil": "Hall is closed until {time}",
+    "hoursToday": "Open today {open}–{close}",
+    "hoursTomorrow": "Open tomorrow {open}–{close}"
   },
   "bestOption": {
     "searching": "Searching...",

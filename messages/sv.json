@@ -103,8 +103,6 @@
     "find": "Hitta nästa terapibassängtid",
     "searching": "Söker terapibassänger...",
     "none": "Ingen terapibassängtid hittades för de närmaste timmarna.",
-    "startsAt": "Startar",
-    "until": "till",
     "freePractice": "Fri träning",
     "available": "Ledig tid",
     "yourLocation": "Din plats",
@@ -112,7 +110,14 @@
     "gpsDenied": "Plats ej tillgänglig. Väder och avstånd för din plats visas inte.",
     "gpsChecking": "Kontrollerar din plats...",
     "distance": "{km} km bort",
-    "weatherSource": "Väder: Norska meteorologiska institutet (MET Norway)"
+    "weatherSource": "Väder: Norska meteorologiska institutet (MET Norway)",
+    "slotRange": "{start}–{end}",
+    "slotFrom": "från {start}",
+    "tomorrow": "i morgon",
+    "closesAt": "Hallen stänger kl. {time}",
+    "closedUntil": "Hallen är stängd till kl. {time}",
+    "hoursToday": "Öppet i dag {open}–{close}",
+    "hoursTomorrow": "Öppet i morgon {open}–{close}"
   },
   "bestOption": {
     "searching": "Söker...",

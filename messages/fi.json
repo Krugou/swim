@@ -103,8 +103,6 @@
     "find": "Etsi seuraava terapia-allasaika",
     "searching": "Etsitään terapia-altaita...",
     "none": "Terapia-allasaikaa ei löytynyt seuraaville tunneille.",
-    "startsAt": "Alkaa",
-    "until": "asti",
     "freePractice": "Vapaaharjoittelu",
     "available": "Vapaa aika",
     "yourLocation": "Sijaintisi",
@@ -112,7 +110,14 @@
     "gpsDenied": "Sijaintia ei saatu. Oman sijainnin sää ja etäisyys eivät näy.",
     "gpsChecking": "Tarkistetaan sijaintia...",
     "distance": "{km} km päässä",
-    "weatherSource": "Sää: Norjan ilmatieteen laitos (MET Norway)"
+    "weatherSource": "Sää: Norjan ilmatieteen laitos (MET Norway)",
+    "slotRange": "{start}–{end}",
+    "slotFrom": "klo {start} alkaen",
+    "tomorrow": "huomenna",
+    "closesAt": "Halli sulkeutuu klo {time}",
+    "closedUntil": "Halli on suljettu klo {time} asti",
+    "hoursToday": "Avoinna tänään {open}–{close}",
+    "hoursTomorrow": "Avoinna huomenna {open}–{close}"
   },
   "bestOption": {
     "searching": "Etsitään...",

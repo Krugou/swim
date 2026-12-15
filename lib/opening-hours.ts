@@ -1,102 +1,74 @@
-export const checkIsOpen = (opening?: string, at: Date = new Date()): boolean => {
-  if (!opening) {
-    return true;
-  } // Default to open if no data
+const DAY_INDEX: Record<string, number> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+};
 
-  const now = at;
-  const day = now.getDay(); // 0 = Sun, 1 = Mon, ...
-  const hour = now.getHours();
-  const minute = now.getMinutes();
-  const currentTime = hour * 60 + minute;
+/** Whether a "Mon-Fri" / "Sat-Sun" / "Mon" day spec covers the weekday (0 = Sun). */
+const coversDay = (daysSpec: string, day: number): boolean => {
+  const lower = daysSpec.toLowerCase();
+  if (lower.includes('-')) {
+    const [from, to] = lower.split('-').map((d) => DAY_INDEX[d.trim().slice(0, 3)]);
+    if (from === undefined || to === undefined) {
+      return false;
+    }
+    return from <= to ? day >= from && day <= to : day >= from || day <= to;
+  }
+  return DAY_INDEX[lower.trim().slice(0, 3)] === day;
+};
 
-  // Normalize mapping: Mon=1, ..., Sun=0.
-  const parts = opening.split(',').map((p) => p.trim());
+const parseMinutes = (time: string): number | null => {
+  const [h, m] = time.trim().split(':').map(Number);
+  if (h === undefined || Number.isNaN(h)) {
+    return null;
+  }
+  return h * 60 + (m === undefined || Number.isNaN(m) ? 0 : m);
+};
 
-  for (const part of parts) {
-    const firstColonIndex = part.indexOf(':');
-    if (firstColonIndex === -1) {
+export interface OpeningHours {
+  open: Date;
+  close: Date;
+}
+
+/**
+ * The hall's opening and closing time on the given day, from a string like
+ * "Mon-Fri: 6:00-21:00, Sat-Sun: 8:00-18:00". Returns null when the hall is
+ * closed that day (or no part of the string covers it).
+ */
+export const getOpeningHours = (opening: string, date: Date): OpeningHours | null => {
+  for (const part of opening.split(',').map((p) => p.trim())) {
+    const colon = part.indexOf(':');
+    if (colon === -1 || !coversDay(part.slice(0, colon), date.getDay())) {
       continue;
     }
-
-    const daysStr = part.substring(0, firstColonIndex).trim();
-    const timesStr = part.substring(firstColonIndex + 1).trim();
-
-    let appliesToday = false;
-    const lowerDays = daysStr.toLowerCase();
-    const dayMap: { [key: string]: number } = {
-      sun: 0,
-      mon: 1,
-      tue: 2,
-      wed: 3,
-      thu: 4,
-      fri: 5,
-      sat: 6,
+    const times = part.slice(colon + 1).trim();
+    if (times.toLowerCase() === 'closed') {
+      return null;
+    }
+    const [startStr, endStr] = times.split('-');
+    const start = startStr ? parseMinutes(startStr) : null;
+    const end = endStr ? parseMinutes(endStr) : null;
+    if (start === null || end === null) {
+      continue;
+    }
+    const at = (minutes: number) => {
+      const d = new Date(date);
+      d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+      return d;
     };
-
-    if (lowerDays.includes('-')) {
-      const rangeParts = lowerDays.split('-');
-      if (rangeParts.length !== 2) {
-        continue;
-      }
-
-      const startDayPart = rangeParts[0]?.trim().slice(0, 3) || '';
-      const endDayPart = rangeParts[1]?.trim().slice(0, 3) || '';
-
-      const start = dayMap[startDayPart];
-      const end = dayMap[endDayPart];
-
-      if (start !== undefined && end !== undefined) {
-        if (start <= end) {
-          if (day >= start && day <= end) {
-            appliesToday = true;
-          }
-        } else {
-          if (day >= start || day <= end) {
-            appliesToday = true;
-          }
-        }
-      }
-    } else {
-      // specific day
-      const dStr = lowerDays.slice(0, 3);
-      if (dStr in dayMap && day === dayMap[dStr]) {
-        appliesToday = true;
-      }
-    }
-
-    if (appliesToday) {
-      if (timesStr.toLowerCase() === 'closed') {
-        return false;
-      }
-
-      const [startStr, endStr] = timesStr.split('-');
-
-      if (!startStr || !endStr) {
-        continue;
-      }
-
-      const [startHourStr, startMinuteStr] = startStr.trim().split(':');
-      const [endHourStr, endMinuteStr] = endStr.trim().split(':');
-
-      if (!startHourStr || !endHourStr) {
-        continue;
-      }
-
-      const sh = Number(startHourStr);
-      const sm = Number(startMinuteStr);
-      const eh = Number(endHourStr);
-      const em = Number(endMinuteStr);
-
-      if (isNaN(sh) || isNaN(eh)) {
-        continue;
-      }
-
-      const startTime = sh * 60 + (isNaN(sm) ? 0 : sm);
-      const endTime = eh * 60 + (isNaN(em) ? 0 : em);
-
-      return currentTime >= startTime && currentTime < endTime;
-    }
+    return { open: at(start), close: at(end) };
   }
+  return null;
+};
 
-  return false;
+export const checkIsOpen = (opening?: string, at: Date = new Date()): boolean => {
+  if (!opening) {
+    return true; // Default to open if no data
+  }
+  const hours = getOpeningHours(opening, at);
+  return hours !== null && at >= hours.open && at < hours.close;
 };

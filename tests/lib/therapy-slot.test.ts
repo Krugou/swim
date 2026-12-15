@@ -34,7 +34,7 @@ describe('findNextSlot', () => {
   });
 
   it('returns null when booked through the lookahead window', () => {
-    expect(findNextSlot([res(1, 12)], now)).toBeNull();
+    expect(findNextSlot([res(1, 24)], now)).toBeNull();
   });
 });
 
