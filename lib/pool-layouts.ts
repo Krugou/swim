@@ -317,22 +317,15 @@ export const hallLayouts: HallLayout[] = [
   },
   {
     hallName: 'Leppävaaran uimahalli',
+    // Order from the site owner's sketch: diving, therapy and teaching pools
+    // in a row at the back, the 25 m pool in front of them and the outdoor
+    // pool outside at the front. Gaps are estimates.
     pools: [
-      // Large pool 25 m, 8 lanes
-      lanePool({
-        id: 'lv-big',
-        name: 'Iso allas 25 m',
-        x: 0,
-        y: 0,
-        length: 25,
-        poolId: '1388',
-        laneIds: range(1405, 8),
-      }),
       // Diving pool 15 x 25 m: aqua-jogging strip, platforms, springboards
       partsPool({
         id: 'lv-dive',
         name: 'Hyppyallas',
-        x: 28,
+        x: 0,
         y: 0,
         w: 25,
         h: 15,
@@ -344,12 +337,14 @@ export const hallLayouts: HallLayout[] = [
           { id: '1386', label: 'C · laudat 1/3 m' },
         ],
       }),
+      // Therapy pool 10 x 17 m
+      singlePool('lv-therapy', 'Terapia-allas', 28, 0, 17, 10, '1413'),
       // Teaching pool 8 x 16 m, two parts
       partsPool({
         id: 'lv-teach',
         name: 'Opetusallas',
-        x: 0,
-        y: 24.5,
+        x: 48,
+        y: 0,
         w: 16,
         h: 8,
         poolId: '1401',
@@ -358,8 +353,16 @@ export const hallLayouts: HallLayout[] = [
           { id: '1403', label: '2' },
         ],
       }),
-      // Therapy pool 10 x 17 m
-      singlePool('lv-therapy', 'Terapia-allas', 19, 24.5, 17, 10, '1413'),
+      // Large pool 25 m, 8 lanes
+      lanePool({
+        id: 'lv-big',
+        name: 'Iso allas 25 m',
+        x: 0,
+        y: 19,
+        length: 25,
+        poolId: '1388',
+        laneIds: range(1405, 8),
+      }),
       // Outdoor pool, summer only. Lane IDs follow the booking system's
       // numbering (rata 7 = 1398, rata 8 = 1399); only 7 and 8 are public.
       {
@@ -367,7 +370,7 @@ export const hallLayouts: HallLayout[] = [
           id: 'lv-outdoor',
           name: 'Maauimala',
           x: 0,
-          y: 39,
+          y: 43,
           length: 50,
           poolId: '1390',
           laneIds: range(1391, 10),
@@ -382,15 +385,15 @@ export const hallLayouts: HallLayout[] = [
     // From photos of the hall (see docs/pool-map.md):
     // - The movable bridge only spans lanes 5–8 (the spectator side), which is
     //   why only those lanes have 23 m parts A–D; lanes 1–4 run the full 50 m.
-    // - The teaching pool lies behind the far side (lanes 1–4) towards the
-    //   23 m end, behind a railing (placement confirmed by the site owner).
+    // - The teaching pool lies behind the far side (lanes 1–4) at the left
+    //   (25 m) end, behind a railing (placement confirmed by the site owner).
     // Sizes from espoo.fi; the gap and the teaching pool's position are estimates.
     pools: [
       // Teaching pool 20 x 10 m, three parts
       partsPool({
         id: 'el-teach',
         name: 'Opetusallas',
-        x: 30,
+        x: 0,
         y: 0,
         w: 20,
         h: 10,

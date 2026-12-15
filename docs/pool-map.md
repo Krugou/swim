@@ -163,11 +163,21 @@ The booking system's resource tree and photos of the hall agree:
   across lanes 5–8 only (a divider with `y`/`h`). Lanes 1–4 are still split
   at 25 m, because 25 m lane bookings (1348–1351) block only part of them.
 - **Teaching pool (20 × 10 m, three parts):** behind the far side
-  (lanes 1–4), towards the 23 m end, behind a railing. The site owner
+  (lanes 1–4), at the left (25 m) end, behind a railing. The site owner
   confirmed it is on that side.
 
 The gap between the pools and the teaching pool's exact position along the
 50 m pool are estimates.
+
+## Leppävaara, from the site owner's sketch
+
+- **Back row, left to right:** diving pool (hyppyallas, three parts),
+  therapy pool and teaching pool.
+- **In front of them:** the 25 m pool with 8 lanes.
+- **Outside, at the front:** the 50 m outdoor pool (maauimala), shown closed
+  outside May–August.
+
+Gaps and the pools' positions within each row are estimates.
 
 ## Finding resource IDs
 
