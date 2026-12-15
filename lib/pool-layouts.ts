@@ -416,9 +416,10 @@ export const hallLayouts: HallLayout[] = [
     // Worked out from photos of the hall (see docs/pool-map.md):
     // - One long line of water along the window wall: the teaching pool at one
     //   end, then the 4-lane 25 m pool, then the yellow-tiled therapy pool.
-    // - The children's pool (round, yellow rim) and a small red slide stand by
-    //   the windows past the therapy pool; the round whirlpool is beside the
-    //   therapy pool on the side away from the windows.
+    // - The children's pool (round, yellow rim) and its small red slide sit
+    //   by the windows between the teaching pool and the start of the lanes
+    //   (placement confirmed by the site owner). The round whirlpool is in
+    //   the same gap, above the children's pool, by the windows.
     // Sizes: 25 m x 4 lanes, teaching and therapy pools 12.5 m long (espoo.fi);
     // widths and gaps are estimates.
     pools: [
@@ -441,7 +442,7 @@ export const hallLayouts: HallLayout[] = [
       lanePool({
         id: 'ke-big',
         name: 'Iso allas 25 m',
-        x: 10,
+        x: 18,
         y: 5.25,
         length: 25,
         poolId: '1374',
@@ -449,7 +450,7 @@ export const hallLayouts: HallLayout[] = [
       }),
       // Therapy pool 12.5 m, yellow tiles, at the other end of the lane pool
       {
-        ...singlePool('ke-therapy', 'Terapia-allas', 37, 4, 8, 12.5, '1383'),
+        ...singlePool('ke-therapy', 'Terapia-allas', 45, 4, 8, 12.5, '1383'),
         rimColor: '#facc15',
       },
     ],
@@ -459,13 +460,13 @@ export const hallLayouts: HallLayout[] = [
         id: 'ke-kids',
         kind: 'kidsPool',
         label: 'Lastenallas',
-        x: 49.5,
-        y: 4.5,
-        r: 2.6,
+        x: 11.3,
+        y: 8.4,
+        r: 2.3,
         rimColor: '#facc15',
       },
-      { id: 'ke-slide', kind: 'slide', x: 52.8, y: 1.2, w: 1.4, h: 3.2 },
-      { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 49.5, y: 13.5, r: 1.8 },
+      { id: 'ke-slide', kind: 'slide', x: 14.2, y: 6, w: 1.2, h: 3 },
+      { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 2.4, r: 1.8 },
     ],
   },
 ];
