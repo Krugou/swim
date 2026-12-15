@@ -76,6 +76,7 @@
     "openStats": "Avaa tilastot"
   },
   "footer": {
+    "personalUse": "Tämä sivusto on tehty Krugoun henkilökohtaiseen käyttöön. Voit vapaasti jakaa sitä muille, jos haluat.",
     "copyright": "Uimahallin aikataulut. Kaikki oikeudet pidätetään.",
     "dataUpdated": "Tiedot päivitetty"
   },
