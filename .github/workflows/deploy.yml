@@ -38,6 +38,9 @@ jobs:
       - name: Type check
         run: npm run type-check
 
+      - name: Check translations
+        run: npm run check:translations
+
       - name: Unit and integration tests
         run: npm test
 

@@ -27,7 +27,7 @@ interface MapViewProps {
 }
 
 export default function MapView({ halls, locale }: MapViewProps) {
-  const tDetails = useTranslations('details');
+  const tDetails = useTranslations('hallDetails');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
