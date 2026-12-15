@@ -35,7 +35,8 @@ export interface PoolArea {
   resourceId: string;
   cells: PoolCell[];
   /** Short lines across the pool, e.g. the bridge of a 50 m pool. */
-  dividers?: { x: number; w: number }[];
+  /** y/h limit a divider to some lanes (default: the whole pool width). */
+  dividers?: { x: number; w: number; y?: number; h?: number }[];
   /** Outdoor pools: only in use during these months (1–12, inclusive). */
   season?: { fromMonth: number; toMonth: number };
   /** Colour of the pool edge when the real pool has a distinctive one (e.g. yellow tiles). */
@@ -378,28 +379,19 @@ export const hallLayouts: HallLayout[] = [
   },
   {
     hallName: 'Espoonlahden uimahalli',
+    // From photos of the hall (see docs/pool-map.md):
+    // - The movable bridge only spans lanes 5–8 (the spectator side), which is
+    //   why only those lanes have 23 m parts A–D; lanes 1–4 run the full 50 m.
+    // - The teaching pool lies behind the far side (lanes 1–4) towards the
+    //   23 m end, behind a railing (placement confirmed by the site owner).
+    // Sizes from espoo.fi; the gap and the teaching pool's position are estimates.
     pools: [
-      // 50 m, 8 lanes, two-part bridge. 23 m lanes A–D lie on lanes 5–8.
-      bridgePool({
-        id: 'el-50',
-        name: '50 m allas',
-        x: 0,
-        y: 0,
-        poolId: '1356',
-        laneIds: range(1357, 8),
-        short25: { id: '1346', laneIds: range(1348, 8) },
-        short23: {
-          id: '1341',
-          laneIds: [undefined, undefined, undefined, undefined, ...range(1342, 4)],
-          letters: [undefined, undefined, undefined, undefined, 'A', 'B', 'C', 'D'],
-        },
-      }),
-      // Children's / teaching pool 10 x 20 m, three parts
+      // Teaching pool 20 x 10 m, three parts
       partsPool({
         id: 'el-teach',
         name: 'Opetusallas',
-        x: 0,
-        y: 24,
+        x: 30,
+        y: 0,
         w: 20,
         h: 10,
         poolId: '1369',
@@ -409,6 +401,25 @@ export const hallLayouts: HallLayout[] = [
           { id: '1372', label: '3' },
         ],
       }),
+      // 50 m, 8 lanes; lane 1 on the far side. 23 m lanes A–D lie on lanes 5–8.
+      {
+        ...bridgePool({
+          id: 'el-50',
+          name: '50 m allas',
+          x: 0,
+          y: 14,
+          poolId: '1356',
+          laneIds: range(1357, 8),
+          short25: { id: '1346', laneIds: range(1348, 8) },
+          short23: {
+            id: '1341',
+            laneIds: [undefined, undefined, undefined, undefined, ...range(1342, 4)],
+            letters: [undefined, undefined, undefined, undefined, 'A', 'B', 'C', 'D'],
+          },
+        }),
+        // The bridge crosses lanes 5–8 only
+        dividers: [{ x: 25, w: 2, y: 14 + 4 * 2.5, h: 4 * 2.5 }],
+      },
     ],
   },
   {

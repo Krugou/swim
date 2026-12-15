@@ -152,6 +152,23 @@ published by HS when the hall opened in 2022.
 
 The gaps between pools and the wading pool's size are estimates.
 
+## Espoonlahti, from photos
+
+The booking system's resource tree and photos of the hall agree:
+
+- **50 m pool, 8 lanes:** the movable bridge only spans **lanes 5–8**, on the
+  spectator side. That's why only those lanes have 23 m parts (A–D, 1342–1345)
+  next to their 25 m parts. Lanes 1–4 run the full 50 m, and a photo shows
+  their lane ropes passing the end of the bridge. The map draws the bridge
+  across lanes 5–8 only (a divider with `y`/`h`). Lanes 1–4 are still split
+  at 25 m, because 25 m lane bookings (1348–1351) block only part of them.
+- **Teaching pool (20 × 10 m, three parts):** behind the far side
+  (lanes 1–4), towards the 23 m end, behind a railing. The site owner
+  confirmed it is on that side.
+
+The gap between the pools and the teaching pool's exact position along the
+50 m pool are estimates.
+
 ## Finding resource IDs
 
 List every resource in service 10 (swimming) with its parent and children:

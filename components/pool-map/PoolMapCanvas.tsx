@@ -326,8 +326,15 @@ export const PoolMapCanvas = ({
       }
 
       for (const divider of pool.dividers ?? []) {
-        const bridge = box(divider.w, 0.55, pool.h + RIM_WIDTH * 2, bridgeMaterial);
-        bridge.position.set(divider.x + divider.w / 2, 0.275, pool.y + pool.h / 2);
+        // A divider across part of the pool stops at the lane rope; a full one
+        // reaches over both rims
+        const partial = divider.y !== undefined && divider.h !== undefined;
+        const dy = partial ? (divider.y ?? pool.y) : pool.y - RIM_WIDTH;
+        const dh = partial ? (divider.h ?? pool.h) : pool.h + RIM_WIDTH * 2;
+        const reachesFar = partial && dy + dh >= pool.y + pool.h - 0.01;
+        const depth = reachesFar ? dh + RIM_WIDTH : dh;
+        const bridge = box(divider.w, 0.55, depth, bridgeMaterial);
+        bridge.position.set(divider.x + divider.w / 2, 0.275, dy + depth / 2);
         bridge.castShadow = is3d;
         bridge.receiveShadow = true;
         track(bridge.geometry);
