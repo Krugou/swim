@@ -448,6 +448,12 @@ export const hallLayouts: HallLayout[] = [
         dividers: [{ x: 25, w: 2, y: 14 + 4 * 2.5, h: 4 * 2.5 }],
       },
     ],
+    // Changing rooms and showers left of the 50 m pool: men's at the top,
+    // women's below (placement from the site owner)
+    features: [
+      { id: 'el-men', kind: 'room', label: 'Miesten pukuhuone', x: -15, y: 14, w: 9, h: 9 },
+      { id: 'el-women', kind: 'room', label: 'Naisten pukuhuone', x: -15, y: 25, w: 9, h: 9 },
+    ],
   },
   {
     hallName: 'Keski-Espoon uimahalli',

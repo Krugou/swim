@@ -175,6 +175,9 @@ The booking system's resource tree and photos of the hall agree:
   (lanes 1–4), at the left (25 m) end, behind a railing. The site owner
   confirmed it is on that side.
 
+- **Changing rooms:** left of the 50 m pool, men's at the top and women's
+  below (site owner's placement).
+
 The gap between the pools and the teaching pool's exact position along the
 50 m pool are estimates.
 
