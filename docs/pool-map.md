@@ -147,7 +147,9 @@ published by HS when the hall opened in 2022.
 
 - **50 m pool (kuntouintiallas):** 8 lanes across the front of the hall. A
   raisable platform splits it into two 25 m pools. The booking system models
-  them as the 25 m and 23 m sections either side of the 2 m bridge.
+  them as the 25 m and 23 m sections either side of the 2 m bridge. Lane 1,
+  with 23 m parts A–D on lanes 1–4, is on the front side (`lane1Front`,
+  site owner's correction).
 - **Teaching pool and wading pool:** both behind the 50 m pool, towards the
   left end; the wading pool (kahluuallas) is in the corner. The wading pool
   can't be booked, so it is drawn as a rectangular `kidsPool` feature.

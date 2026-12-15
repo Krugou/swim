@@ -145,6 +145,8 @@ interface BridgePoolOptions {
   short25: { id: string; laneIds: (string | undefined)[] };
   /** "23 m, koko allas" and its lane IDs with their letters. */
   short23: { id: string; laneIds: (string | undefined)[]; letters: (string | undefined)[] };
+  /** Draw lane 1 at the front (bottom of the map) instead of the back. */
+  lane1Front?: boolean;
 }
 
 /**
@@ -160,10 +162,11 @@ const bridgePool = ({
   laneIds,
   short25,
   short23,
+  lane1Front = false,
 }: BridgePoolOptions): PoolArea => {
   const cells: PoolCell[] = [];
   laneIds.forEach((laneId, i) => {
-    const laneY = y + i * LANE;
+    const laneY = y + (lane1Front ? laneIds.length - 1 - i : i) * LANE;
     const id25 = short25.laneIds[i];
     const id23 = short23.laneIds[i];
     cells.push({
@@ -302,6 +305,8 @@ export const hallLayouts: HallLayout[] = [
         x: 0,
         y: 14,
         poolId: '1428',
+        // Lane 1 (with the 23 m parts A–D) is on the front side
+        lane1Front: true,
         laneIds: range(1429, 8),
         short25: { id: '1419', laneIds: range(1420, 8) },
         short23: {
