@@ -58,8 +58,10 @@ export interface HallFeature {
   h?: number;
   r?: number;
   rimColor?: string;
-  /** Rooms: how many saunas to draw on the roof (default 1). */
+  /** Rooms: how many (dry) saunas to draw on the roof (default 1). */
   saunas?: number;
+  /** Rooms: how many steam saunas (höyrysauna) to draw next to them. */
+  steamSaunas?: number;
 }
 
 export interface HallLayout {
@@ -414,6 +416,32 @@ export const hallLayouts: HallLayout[] = [
           laneLabels: range(0, 10),
         }),
         season: { fromMonth: 5, toMonth: 8 },
+      },
+    ],
+    // Changing rooms, each with a steam sauna and two saunas: men's right of
+    // the 25 m pool, women's behind the teaching pool (site owner's placement)
+    features: [
+      {
+        id: 'lv-men',
+        kind: 'room',
+        label: 'Miesten pukuhuone',
+        x: 57,
+        y: 15,
+        w: 10,
+        h: 13,
+        saunas: 2,
+        steamSaunas: 1,
+      },
+      {
+        id: 'lv-women',
+        kind: 'room',
+        label: 'Naisten pukuhuone',
+        x: 30,
+        y: -9.5,
+        w: 14,
+        h: 6.5,
+        saunas: 2,
+        steamSaunas: 1,
       },
     ],
   },

@@ -3,8 +3,8 @@ import { getFeatureRect, type HallLayout } from '@/lib/pool-layouts';
 import type { CellState } from '@/lib/pool-status';
 
 /**
- * Miniature life for the pool map: saunas with rising steam on the changing
- * rooms, and (in kiosk mode) tiny swimmers in free lanes and people walking
+ * Miniature life for the pool map: saunas with rising steam and showers
+ * with falling water on the changing rooms, and (in kiosk mode) tiny swimmers in free lanes and people walking
  * on the deck. Figures are drawn larger than life so they read at map scale.
  */
 
@@ -14,12 +14,19 @@ const OUTFIT_COLORS = ['#1d4ed8', '#be123c', '#0f766e', '#7c3aed', '#ea580c', '#
 const SAUNA_COLOR = '#a16207';
 const SAUNA_DOOR_COLOR = '#713f12';
 const STEAM_COLOR = '#f8fafc';
+const STEAM_SAUNA_COLOR = '#e2e8f0';
+const STEAM_SAUNA_DOOR_COLOR = '#38bdf8';
+const SHOWER_TILE_COLOR = '#bae6fd';
+const SHOWER_POLE_COLOR = '#94a3b8';
+const SHOWER_WATER_COLOR = '#38bdf8';
 
 const SWIM_SPEED = 2.2;
 const WALK_SPEED = 1.3;
 const SAUNA_HEIGHT = 0.9;
 const STEAM_PUFFS = 6;
 const STEAM_RISE = 3.6;
+const SHOWER_HEIGHT = 1;
+const SHOWER_DROPS = 3;
 /** People are drawn this much larger than life so they show at map scale. */
 const FIGURE_SCALE = 1.8;
 
@@ -115,6 +122,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     y: number;
     z: number;
     offset: number;
+    size: number;
   }[] = [];
   const addSauna = (
     cabinX: number,
@@ -123,26 +131,27 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     cabinD: number,
     puffCount: number,
     phase: number,
+    steam: boolean,
   ) => {
     const cabin = new THREE.Mesh(
       track(new THREE.BoxGeometry(cabinW, SAUNA_HEIGHT, cabinD)),
-      material(SAUNA_COLOR),
+      material(steam ? STEAM_SAUNA_COLOR : SAUNA_COLOR),
     );
     cabin.position.set(cabinX, roomHeight + SAUNA_HEIGHT / 2, cabinZ);
     const door = new THREE.Mesh(
       track(new THREE.BoxGeometry(cabinW * 0.25, SAUNA_HEIGHT * 0.75, 0.06)),
-      material(SAUNA_DOOR_COLOR),
+      material(steam ? STEAM_SAUNA_DOOR_COLOR : SAUNA_DOOR_COLOR),
     );
     door.position.set(
       cabinX - cabinW * 0.2,
       roomHeight + SAUNA_HEIGHT * 0.375,
       cabinZ + cabinD / 2 + 0.03,
     );
-    // Plank lines on the walls
+    // Plank lines on wooden walls, tile lines on a steam sauna
     for (let i = 1; i < 4; i += 1) {
       const plank = new THREE.Mesh(
         track(new THREE.BoxGeometry(cabinW + 0.02, 0.03, cabinD + 0.02)),
-        material(SAUNA_DOOR_COLOR),
+        material(steam ? '#cbd5e1' : SAUNA_DOOR_COLOR),
       );
       plank.position.set(cabinX, roomHeight + (SAUNA_HEIGHT * i) / 4, cabinZ);
       scene.add(plank);
@@ -168,16 +177,51 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         y: roomHeight + SAUNA_HEIGHT,
         z: cabinZ + (random() - 0.5) * cabinD * 0.4,
         offset: (i + phase) / puffCount,
+        // A steam sauna leaks thicker steam
+        size: steam ? 1.35 : 1,
       });
     }
   };
+  // Showers: a row along the front of the roof, from the right, each with a
+  // tiled floor, a pole and drops falling from the head
+  const dropGeometry = track(new THREE.SphereGeometry(0.05, 6, 4));
+  const dropMaterial = track(
+    new THREE.MeshStandardMaterial({ color: SHOWER_WATER_COLOR, transparent: true, opacity: 0.85 }),
+  );
+  const poleGeometry = track(new THREE.CylinderGeometry(0.04, 0.04, SHOWER_HEIGHT, 6));
+  const showerHeadGeometry = track(new THREE.CylinderGeometry(0.13, 0.05, 0.08, 10));
+  const tileGeometry = track(new THREE.BoxGeometry(0.8, 0.03, 0.8));
+  const drops: { mesh: THREE.Mesh; y: number; offset: number }[] = [];
+  const addShowers = (x: number, y: number, w: number, d: number) => {
+    const count = Math.max(2, Math.min(5, Math.floor((w * 0.45) / 1)));
+    const z = y + d - 0.9;
+    for (let i = 0; i < count; i += 1) {
+      const sx = x + w - 0.7 - i;
+      const tile = new THREE.Mesh(tileGeometry, material(SHOWER_TILE_COLOR));
+      tile.position.set(sx, roomHeight + 0.015, z);
+      const pole = new THREE.Mesh(poleGeometry, material(SHOWER_POLE_COLOR));
+      pole.position.set(sx, roomHeight + SHOWER_HEIGHT / 2, z - 0.35);
+      const head = new THREE.Mesh(showerHeadGeometry, material(SHOWER_POLE_COLOR));
+      head.position.set(sx, roomHeight + SHOWER_HEIGHT, z - 0.15);
+      scene.add(tile, shadowed(pole), head);
+      for (let k = 0; k < SHOWER_DROPS; k += 1) {
+        const mesh = new THREE.Mesh(dropGeometry, dropMaterial);
+        mesh.scale.set(1, 2.2, 1);
+        mesh.position.set(sx + (random() - 0.5) * 0.12, roomHeight + SHOWER_HEIGHT * 0.5, z - 0.15);
+        scene.add(mesh);
+        drops.push({ mesh, y: roomHeight, offset: k / SHOWER_DROPS + random() * 0.2 });
+      }
+    }
+  };
+
   for (const feature of layout.features ?? []) {
     if (feature.kind !== 'room') {
       continue;
     }
     const w = feature.w ?? 1;
     const d = feature.h ?? 1;
-    const count = Math.max(1, Math.round(feature.saunas ?? 1));
+    const steamCount = Math.max(0, Math.round(feature.steamSaunas ?? 0));
+    const count = Math.max(1, Math.round(feature.saunas ?? 1)) + steamCount;
     // Cabins in a row along the back of the roof, from the right, clear of
     // the label at the front left
     const cabinW = Math.min(3.2, w * 0.4, (w - 0.8) / count - 0.3);
@@ -186,8 +230,9 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     for (let c = 0; c < count; c += 1) {
       const cabinX = feature.x + w - 0.4 - cabinW / 2 - c * (cabinW + 0.3);
       const cabinZ = feature.y + cabinD / 2 + 0.4;
-      addSauna(cabinX, cabinZ, cabinW, cabinD, puffsPerCabin, c / count);
+      addSauna(cabinX, cabinZ, cabinW, cabinD, puffsPerCabin, c / count, c < steamCount);
     }
+    addShowers(feature.x, feature.y, w, d);
   }
 
   const updateSteam = (elapsed: number) => {
@@ -199,8 +244,13 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         puff.y + p * STEAM_RISE,
         puff.z + p * 0.4,
       );
-      puff.mesh.scale.setScalar(0.4 + p * 1.3);
+      puff.mesh.scale.setScalar((0.4 + p * 1.3) * puff.size);
       puff.material.opacity = 0.85 * (1 - p) * Math.min(1, p * 6);
+    }
+    for (const drop of drops) {
+      // Falls from the shower head to the floor, then starts again
+      const p = (elapsed * 1.6 + drop.offset) % 1;
+      drop.mesh.position.y = drop.y + SHOWER_HEIGHT * 0.95 * (1 - p);
     }
   };
 
