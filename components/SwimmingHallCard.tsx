@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { slugify } from '@/lib/slugify';
 import { checkIsOpen } from '@/lib/opening-hours';
 import { ResourceLink } from '@/components/ResourceLink';
+import { PoolMapButton } from '@/components/pool-map/PoolMapDialog';
 import { toast } from 'sonner';
 
 interface SwimmingHallCardProps {
@@ -68,6 +69,7 @@ export const SwimmingHallCard = ({
                     📍 {distance.toFixed(1)} km {tLocation('away')}
                   </span>
                 ) : null}
+                <PoolMapButton hallName={hallName} opening={opening} />
                 <Button
                   asChild
                   variant="secondary"

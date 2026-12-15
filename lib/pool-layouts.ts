@@ -1,0 +1,412 @@
+/**
+ * Rough 2D floor plans of the pools in each hall, for the pool map.
+ *
+ * Sizes come from the City of Espoo's unit pages (espoo.fi/en/units/…); where
+ * a width is not published it is estimated from the lane count (2.5 m a lane).
+ * The split of the 50 m pools into 25 m and 23 m parts follows the parent/child
+ * links of the booking system's resources: the movable bridge divides each
+ * lane, and a booking on a lane, a section or the whole pool blocks every cell
+ * under it.
+ *
+ * Coordinates are metres: x to the right, y downwards, origin at the top left.
+ */
+
+export interface PoolCell {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Resource IDs whose booking (`resource_ids_used`) occupies this cell. */
+  covers: string[];
+  /** Booking-system resource to open in the public calendar. */
+  resourceId: string;
+}
+
+export interface PoolArea {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Top-level resource of the pool (the "koko allas" booking). */
+  resourceId: string;
+  cells: PoolCell[];
+  /** Short lines across the pool, e.g. the bridge of a 50 m pool. */
+  dividers?: { x: number; w: number }[];
+  /** Outdoor pools: only in use during these months (1–12, inclusive). */
+  season?: { fromMonth: number; toMonth: number };
+}
+
+export interface HallLayout {
+  hallName: string;
+  pools: PoolArea[];
+}
+
+const LANE = 2.5;
+
+/**
+ * Resource IDs to query for a hall. Every lane and part is queried: asking only
+ * for a whole pool returns just one of several parallel lane bookings.
+ */
+export const getLayoutQueryIds = (layout: HallLayout): string[] => [
+  ...new Set(layout.pools.flatMap((pool) => pool.cells.flatMap((cell) => cell.covers))),
+];
+
+/** Bounding box of all pools, in metres. */
+export const getLayoutBounds = (layout: HallLayout) => {
+  const minX = Math.min(...layout.pools.map((p) => p.x));
+  const minY = Math.min(...layout.pools.map((p) => p.y));
+  const maxX = Math.max(...layout.pools.map((p) => p.x + p.w));
+  const maxY = Math.max(...layout.pools.map((p) => p.y + p.h));
+  return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+};
+
+interface LanePoolOptions {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  length: number;
+  poolId: string;
+  /** Lane resource IDs, lane 1 first (top). */
+  laneIds: string[];
+  laneLabels?: string[];
+}
+
+const lanePool = ({
+  id,
+  name,
+  x,
+  y,
+  length,
+  poolId,
+  laneIds,
+  laneLabels,
+}: LanePoolOptions): PoolArea => ({
+  id,
+  name,
+  x,
+  y,
+  w: length,
+  h: laneIds.length * LANE,
+  resourceId: poolId,
+  cells: laneIds.map((laneId, i) => ({
+    id: `${id}-lane-${i + 1}`,
+    label: laneLabels?.[i] ?? `${i + 1}`,
+    x,
+    y: y + i * LANE,
+    w: length,
+    h: LANE,
+    covers: [laneId, poolId],
+    resourceId: laneId,
+  })),
+});
+
+interface BridgePoolOptions {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  poolId: string;
+  /** 50 m lane IDs, lane 1 first. */
+  laneIds: string[];
+  /** "25 m, koko allas" and its lane IDs (index = lane - 1; undefined = none). */
+  short25: { id: string; laneIds: (string | undefined)[] };
+  /** "23 m, koko allas" and its lane IDs with their letters. */
+  short23: { id: string; laneIds: (string | undefined)[]; letters: (string | undefined)[] };
+}
+
+/**
+ * A 50 m pool with a movable bridge: each lane is split into a 25 m part (left)
+ * and a 23 m part (right) with the 2 m bridge between them.
+ */
+const bridgePool = ({
+  id,
+  name,
+  x,
+  y,
+  poolId,
+  laneIds,
+  short25,
+  short23,
+}: BridgePoolOptions): PoolArea => {
+  const cells: PoolCell[] = [];
+  laneIds.forEach((laneId, i) => {
+    const laneY = y + i * LANE;
+    const id25 = short25.laneIds[i];
+    const id23 = short23.laneIds[i];
+    cells.push({
+      id: `${id}-25-${i + 1}`,
+      label: `${i + 1}`,
+      x,
+      y: laneY,
+      w: 25,
+      h: LANE,
+      covers: [...(id25 ? [id25, short25.id] : [short25.id]), laneId, poolId],
+      resourceId: id25 ?? laneId,
+    });
+    cells.push({
+      id: `${id}-23-${i + 1}`,
+      label: short23.letters[i] ?? `${i + 1}`,
+      x: x + 27,
+      y: laneY,
+      w: 23,
+      h: LANE,
+      covers: [...(id23 ? [id23, short23.id] : []), laneId, poolId],
+      resourceId: id23 ?? laneId,
+    });
+  });
+  return {
+    id,
+    name,
+    x,
+    y,
+    w: 50,
+    h: laneIds.length * LANE,
+    resourceId: poolId,
+    cells,
+    dividers: [{ x: x + 25, w: 2 }],
+  };
+};
+
+interface PartsPoolOptions {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  poolId: string;
+  parts: { id: string; label: string }[];
+  /** Split along the length (side by side) or the width (stacked). */
+  direction?: 'columns' | 'rows';
+}
+
+const partsPool = ({
+  id,
+  name,
+  x,
+  y,
+  w,
+  h,
+  poolId,
+  parts,
+  direction = 'columns',
+}: PartsPoolOptions): PoolArea => ({
+  id,
+  name,
+  x,
+  y,
+  w,
+  h,
+  resourceId: poolId,
+  cells: parts.map((part, i) => {
+    const pw = direction === 'columns' ? w / parts.length : w;
+    const ph = direction === 'rows' ? h / parts.length : h;
+    return {
+      id: `${id}-part-${i + 1}`,
+      label: part.label,
+      x: direction === 'columns' ? x + i * pw : x,
+      y: direction === 'rows' ? y + i * ph : y,
+      w: pw,
+      h: ph,
+      covers: [part.id, poolId],
+      resourceId: part.id,
+    };
+  }),
+});
+
+const singlePool = (
+  id: string,
+  name: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  poolId: string,
+): PoolArea => ({
+  id,
+  name,
+  x,
+  y,
+  w,
+  h,
+  resourceId: poolId,
+  cells: [{ id: `${id}-all`, label: '', x, y, w, h, covers: [poolId], resourceId: poolId }],
+});
+
+const range = (from: number, count: number): string[] =>
+  Array.from({ length: count }, (_, i) => String(from + i));
+
+export const hallLayouts: HallLayout[] = [
+  {
+    hallName: 'Matinkylän uimahalli',
+    pools: [
+      // 50 m, 8 lanes, two-part bridge. 23 m lanes A–D lie on lanes 1–4.
+      bridgePool({
+        id: 'mk-50',
+        name: '50 m allas',
+        x: 0,
+        y: 0,
+        poolId: '1428',
+        laneIds: range(1429, 8),
+        short25: { id: '1419', laneIds: range(1420, 8) },
+        short23: {
+          id: '1414',
+          laneIds: [...range(1415, 4), undefined, undefined, undefined, undefined],
+          letters: ['A', 'B', 'C', 'D'],
+        },
+      }),
+      // Teaching pool 14 x 10 m, two parts
+      partsPool({
+        id: 'mk-teach',
+        name: 'Opetusallas',
+        x: 0,
+        y: 24,
+        w: 14,
+        h: 10,
+        poolId: '1439',
+        parts: [
+          { id: '1440', label: '1' },
+          { id: '1441', label: '2' },
+        ],
+      }),
+      // Multi-purpose and rehabilitation pool 15 x 10 m
+      singlePool('mk-therapy', 'Terapia-allas', 17, 24, 15, 10, '1443'),
+    ],
+  },
+  {
+    hallName: 'Leppävaaran uimahalli',
+    pools: [
+      // Large pool 25 m, 8 lanes
+      lanePool({
+        id: 'lv-big',
+        name: 'Iso allas 25 m',
+        x: 0,
+        y: 0,
+        length: 25,
+        poolId: '1388',
+        laneIds: range(1405, 8),
+      }),
+      // Diving pool 15 x 25 m: aqua-jogging strip, platforms, springboards
+      partsPool({
+        id: 'lv-dive',
+        name: 'Hyppyallas',
+        x: 28,
+        y: 0,
+        w: 25,
+        h: 15,
+        poolId: '1387',
+        direction: 'rows',
+        parts: [
+          { id: '1384', label: 'A · vesijuoksu' },
+          { id: '1385', label: 'B · telineet 3/5 m' },
+          { id: '1386', label: 'C · laudat 1/3 m' },
+        ],
+      }),
+      // Teaching pool 8 x 16 m, two parts
+      partsPool({
+        id: 'lv-teach',
+        name: 'Opetusallas',
+        x: 0,
+        y: 24.5,
+        w: 16,
+        h: 8,
+        poolId: '1401',
+        parts: [
+          { id: '1402', label: '1' },
+          { id: '1403', label: '2' },
+        ],
+      }),
+      // Therapy pool 10 x 17 m
+      singlePool('lv-therapy', 'Terapia-allas', 19, 24.5, 17, 10, '1413'),
+      // Outdoor pool, summer only. Lane IDs follow the booking system's
+      // numbering (rata 7 = 1398, rata 8 = 1399); only 7 and 8 are public.
+      {
+        ...lanePool({
+          id: 'lv-outdoor',
+          name: 'Maauimala',
+          x: 0,
+          y: 39,
+          length: 50,
+          poolId: '1390',
+          laneIds: range(1391, 10),
+          laneLabels: range(0, 10),
+        }),
+        season: { fromMonth: 5, toMonth: 8 },
+      },
+    ],
+  },
+  {
+    hallName: 'Espoonlahden uimahalli',
+    pools: [
+      // 50 m, 8 lanes, two-part bridge. 23 m lanes A–D lie on lanes 5–8.
+      bridgePool({
+        id: 'el-50',
+        name: '50 m allas',
+        x: 0,
+        y: 0,
+        poolId: '1356',
+        laneIds: range(1357, 8),
+        short25: { id: '1346', laneIds: range(1348, 8) },
+        short23: {
+          id: '1341',
+          laneIds: [undefined, undefined, undefined, undefined, ...range(1342, 4)],
+          letters: [undefined, undefined, undefined, undefined, 'A', 'B', 'C', 'D'],
+        },
+      }),
+      // Children's / teaching pool 10 x 20 m, three parts
+      partsPool({
+        id: 'el-teach',
+        name: 'Opetusallas',
+        x: 0,
+        y: 24,
+        w: 20,
+        h: 10,
+        poolId: '1369',
+        parts: [
+          { id: '1370', label: '1' },
+          { id: '1371', label: '2' },
+          { id: '1372', label: '3' },
+        ],
+      }),
+    ],
+  },
+  {
+    hallName: 'Keski-Espoon uimahalli',
+    pools: [
+      // Large pool 25 m, 4 lanes
+      lanePool({
+        id: 'ke-big',
+        name: 'Iso allas 25 m',
+        x: 0,
+        y: 0,
+        length: 25,
+        poolId: '1374',
+        laneIds: range(1379, 4),
+      }),
+      // Teaching pool 12.5 m, two parts (width estimated)
+      partsPool({
+        id: 'ke-teach',
+        name: 'Opetusallas',
+        x: 0,
+        y: 14.5,
+        w: 12.5,
+        h: 6,
+        poolId: '1376',
+        parts: [
+          { id: '1377', label: '1' },
+          { id: '1378', label: '2' },
+        ],
+      }),
+      // Therapy pool 12.5 m (width estimated)
+      singlePool('ke-therapy', 'Terapia-allas', 14.5, 14.5, 12.5, 6, '1383'),
+    ],
+  },
+];
+
+export const getHallLayout = (hallName: string): HallLayout | undefined =>
+  hallLayouts.find((layout) => layout.hallName === hallName);

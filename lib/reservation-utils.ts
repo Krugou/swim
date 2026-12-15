@@ -21,6 +21,10 @@ export interface EspooReservationEvent {
   reservation_type_name: string;
   title: string;
   resource_id: string;
+  /** Every resource the booking occupies, including parents and children. */
+  resource_ids?: string[];
+  /** The resource(s) actually booked, comma-separated. */
+  resource_ids_used?: string;
   resource_name_html?: string;
   start: string; // "YYYY-MM-DD HH:MM:SS", Helsinki local time
   end: string;

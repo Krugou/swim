@@ -200,5 +200,32 @@
     "trendTitle": "Varaustrendi",
     "perHallBreakdown": "Hallikohtainen erittely",
     "lastUpdated": "Tiedot kerätty viimeksi"
+  },
+  "poolMap": {
+    "button": "Allaskartta",
+    "open": "Avaa kohteen {hall} allaskartta",
+    "title": "{hall} · allaskartta",
+    "description": "Suuntaa-antava pohjapiirros altaista. Värit kertovat, mitkä radat ja altaat ovat vapaina valittuna aikana.",
+    "close": "Sulje",
+    "time": "Aika",
+    "now": "Nyt",
+    "free": "Vapaa",
+    "reserved": "Varattu",
+    "closed": "Suljettu",
+    "legend": "Selite",
+    "approximate": "Pohjapiirros on suuntaa-antava",
+    "lane": "rata {label}",
+    "freeUntil": "Vapaa klo {time} asti",
+    "freeRestOfDay": "Vapaa loppupäivän",
+    "reservedUntil": "Varattu klo {time} asti",
+    "bookedBy": "Varaaja: {organization}, {start}–{end}",
+    "closedHint": "Ei käytössä tähän aikaan",
+    "hallClosed": "Uimahalli on suljettu tähän aikaan.",
+    "selectHint": "Napauta rataa tai allasta kartalla nähdäksesi tiedot.",
+    "openCalendar": "Avaa varauskalenteri",
+    "listView": "Näytä listana",
+    "freeCount": "{free}/{total} vapaana",
+    "loading": "Ladataan varauksia",
+    "error": "Varauksia ei voitu ladata. Yritä myöhemmin uudelleen."
   }
 }

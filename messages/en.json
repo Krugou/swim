@@ -200,5 +200,32 @@
     "trendTitle": "Reservation Trend",
     "perHallBreakdown": "Per Hall Breakdown",
     "lastUpdated": "Data last collected"
+  },
+  "poolMap": {
+    "button": "Pool map",
+    "open": "Open the pool map of {hall}",
+    "title": "{hall} · pool map",
+    "description": "A rough plan of the pools. Colours show which lanes and pools are free at the chosen time.",
+    "close": "Close",
+    "time": "Time",
+    "now": "Now",
+    "free": "Free",
+    "reserved": "Reserved",
+    "closed": "Closed",
+    "legend": "Legend",
+    "approximate": "Layout is approximate",
+    "lane": "lane {label}",
+    "freeUntil": "Free until {time}",
+    "freeRestOfDay": "Free for the rest of the day",
+    "reservedUntil": "Reserved until {time}",
+    "bookedBy": "Booked by {organization}, {start}–{end}",
+    "closedHint": "Not in use at this time",
+    "hallClosed": "The hall is closed at this time.",
+    "selectHint": "Tap a lane or pool on the map to see details.",
+    "openCalendar": "Open booking calendar",
+    "listView": "Show as a list",
+    "freeCount": "{free}/{total} free",
+    "loading": "Loading bookings",
+    "error": "Could not load the bookings. Try again later."
   }
 }

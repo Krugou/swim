@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { type SwimmingHall } from '@/lib/swimming-halls-data';
 import { Button } from '@/components/ui/Button';
 import { QuickActions } from '@/components/QuickActions';
+import { PoolMapButton } from '@/components/pool-map/PoolMapDialog';
 
 interface HallDetailsProps {
   hall: SwimmingHall;
@@ -83,15 +84,23 @@ export const HallDetails = ({ hall, onClose }: HallDetailsProps) => {
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
             {hall.swimmingHallName}
           </h1>
-          <Button
-            onClick={onClose}
-            variant="ghost"
-            size="icon"
-            className="rounded-full"
-            aria-label={t('back')}
-          >
-            <X className="h-6 w-6" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <PoolMapButton
+              hallName={hall.swimmingHallName}
+              opening={hall.opening}
+              showLabel
+              className="gap-2"
+            />
+            <Button
+              onClick={onClose}
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              aria-label={t('back')}
+            >
+              <X className="h-6 w-6" />
+            </Button>
+          </div>
         </div>
 
         {/* Content - Structured Card Grid */}

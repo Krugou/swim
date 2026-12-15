@@ -200,5 +200,32 @@
     "trendTitle": "Reservationstrend",
     "perHallBreakdown": "Per simhall",
     "lastUpdated": "Data senast insamlad"
+  },
+  "poolMap": {
+    "button": "Bassängkarta",
+    "open": "Öppna bassängkartan för {hall}",
+    "title": "{hall} · bassängkarta",
+    "description": "En ungefärlig planritning av bassängerna. Färgerna visar vilka banor och bassänger som är lediga vid vald tid.",
+    "close": "Stäng",
+    "time": "Tid",
+    "now": "Nu",
+    "free": "Ledig",
+    "reserved": "Reserverad",
+    "closed": "Stängd",
+    "legend": "Teckenförklaring",
+    "approximate": "Planritningen är ungefärlig",
+    "lane": "bana {label}",
+    "freeUntil": "Ledig till {time}",
+    "freeRestOfDay": "Ledig resten av dagen",
+    "reservedUntil": "Reserverad till {time}",
+    "bookedBy": "Bokad av {organization}, {start}–{end}",
+    "closedHint": "Inte i bruk vid denna tid",
+    "hallClosed": "Simhallen är stängd vid denna tid.",
+    "selectHint": "Tryck på en bana eller bassäng på kartan för att se detaljer.",
+    "openCalendar": "Öppna bokningskalendern",
+    "listView": "Visa som lista",
+    "freeCount": "{free}/{total} lediga",
+    "loading": "Laddar bokningar",
+    "error": "Bokningarna kunde inte laddas. Försök igen senare."
   }
 }
