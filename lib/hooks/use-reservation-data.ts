@@ -50,6 +50,19 @@ export interface ReservationStatus {
   dataUpdatedAt?: number;
 }
 
+export type HourSlotStatus = 'free' | 'partial' | 'reserved';
+
+/** One clock hour, e.g. 19:00–20:00, with the parts of it that are booked. */
+export interface HourSlot {
+  /** Clock hour (0–23) the slot starts at. */
+  hour: number;
+  status: HourSlotStatus;
+  /** Booked parts of the hour as fractions 0–1, e.g. 19:45–20:00 → [0.75, 1]. */
+  reservedParts: [number, number][];
+  /** A free-practice session (open to everyone) runs during the hour. */
+  hasFreePractice: boolean;
+}
+
 // Type for the result of analyzeReservations (without loading/error states)
 export interface AnalyzedReservationData {
   hasReservationInNext1Hour: boolean;
@@ -64,11 +77,15 @@ export interface AnalyzedReservationData {
   currentReservationEnd?: string | undefined;
   currentReservationDuration?: number | undefined;
   isCurrentlyFreePractice?: boolean | undefined;
+  /** The current hour and the next ones, each with its own booking status. */
+  hourSlots: HourSlot[];
 }
 
 // Constants
 export const FREE_PRACTICE_TEXT = 'Vapaaharjoitte';
 const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+export const HOUR_SLOT_COUNT = 6;
 
 export const isFreePractice = (reservation: ReservationData): boolean =>
   reservation.reservationType === FREE_PRACTICE_TYPE ||
@@ -111,6 +128,66 @@ const parseReservationTitle = (reservation: ReservationData): ReservationDetails
   }
 
   return { organization, resourceName, timeRange };
+};
+
+/**
+ * Splits the coming hours into clock hours (the current one first) and works
+ * out which parts of each are booked. Free-practice sessions are open to
+ * everyone, so they do not make an hour reserved. For the current hour only
+ * the time from now on counts when deciding between partial and reserved.
+ */
+export const buildHourSlots = (
+  data: ReservationData[],
+  now: Date = new Date(),
+  count: number = HOUR_SLOT_COUNT,
+): HourSlot[] => {
+  const items = data
+    .map((r) => ({ start: new Date(r.start).getTime(), end: new Date(r.end).getTime(), r }))
+    .filter((x) => !Number.isNaN(x.start) && !Number.isNaN(x.end) && x.end > x.start);
+  const firstSlot = new Date(now);
+  firstSlot.setMinutes(0, 0, 0);
+
+  return Array.from({ length: count }, (_, i) => {
+    const slotStart = new Date(firstSlot);
+    slotStart.setHours(firstSlot.getHours() + i);
+    const start = slotStart.getTime();
+    const end = start + HOUR_MS;
+
+    // Booked intervals clipped to the hour, merged where they overlap
+    const booked = items
+      .filter((x) => !isFreePractice(x.r) && x.start < end && x.end > start)
+      .map((x) => [Math.max(x.start, start), Math.min(x.end, end)] as [number, number])
+      .sort((a, b) => a[0] - b[0]);
+    const merged: [number, number][] = [];
+    for (const interval of booked) {
+      const last = merged[merged.length - 1];
+      if (last && interval[0] <= last[1]) {
+        last[1] = Math.max(last[1], interval[1]);
+      } else {
+        merged.push([...interval]);
+      }
+    }
+
+    const from = Math.max(start, now.getTime());
+    const remaining = end - from;
+    const bookedRemaining = merged.reduce(
+      (sum, [a, b]) => sum + Math.max(0, Math.min(b, end) - Math.max(a, from)),
+      0,
+    );
+    const status: HourSlotStatus =
+      bookedRemaining <= 0
+        ? 'free'
+        : bookedRemaining >= remaining - 60 * 1000
+          ? 'reserved'
+          : 'partial';
+
+    return {
+      hour: slotStart.getHours(),
+      status,
+      reservedParts: merged.map(([a, b]) => [(a - start) / HOUR_MS, (b - start) / HOUR_MS]),
+      hasFreePractice: items.some((x) => isFreePractice(x.r) && x.start < end && x.end > from),
+    };
+  });
 };
 
 export const analyzeReservations = (data: ReservationData[]): AnalyzedReservationData => {
@@ -224,6 +301,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
     currentReservationEnd,
     currentReservationDuration,
     isCurrentlyFreePractice,
+    hourSlots: buildHourSlots(data, currentTime),
   };
 };
 
@@ -233,7 +311,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
  */
 export const fetchReservationData = async (
   resourceId: string,
-  futureHours = 4,
+  futureHours = HOUR_SLOT_COUNT,
 ): Promise<ReservationData[]> => {
   const now = Date.now();
   const dates = getDatesInWindow(

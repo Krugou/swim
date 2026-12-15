@@ -57,12 +57,15 @@
     "next6Hours": "Reserverad inom 6 timmar",
     "freeFor": "Ledig i",
     "upcomingReservations": "Kommande reservationer",
-    "reservedUntil": "Reserverad till",
-    "freePracticeUntil": "Fri träning till",
+    "reservedUntil": "Reserverad till {time}",
+    "freePracticeUntil": "Fri träning till {time}",
     "minutes": "min",
     "updated": "Uppdaterad",
     "justNow": "just nu",
-    "ago": "sedan"
+    "ago": "sedan",
+    "hourFree": "{range} ledig",
+    "hourPartial": "{range} delvis reserverad",
+    "hourReserved": "{range} reserverad"
   },
   "accessibility": {
     "skipToContent": "Hoppa till huvudinnehåll",

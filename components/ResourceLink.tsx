@@ -3,9 +3,32 @@ import { Button } from '@/components/ui/Button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { Loader2, AlertCircle } from 'lucide-react';
-import { useReservationData, type AnalyzedReservationData } from '@/lib/hooks/use-reservation-data';
+import {
+  useReservationData,
+  type AnalyzedReservationData,
+  type HourSlot,
+} from '@/lib/hooks/use-reservation-data';
 import { type RelatedLink, reservationUrl } from '@/lib/swimming-halls-data';
 import { buildProxyUrl, helsinkiDateString } from '@/lib/reservation-utils';
+
+const FREE_COLOR = '#4ade80';
+const RESERVED_COLOR = '#dc2626';
+
+/** Green hour with the booked parts painted red, left to right like a timeline. */
+const partialBackground = (slot: HourSlot): string => {
+  const stops: string[] = [];
+  let cursor = 0;
+  for (const [from, to] of slot.reservedParts) {
+    const a = Math.round(from * 100);
+    const b = Math.round(to * 100);
+    stops.push(`${FREE_COLOR} ${cursor}% ${a}%`, `${RESERVED_COLOR} ${a}% ${b}%`);
+    cursor = b;
+  }
+  stops.push(`${FREE_COLOR} ${cursor}% 100%`);
+  return `linear-gradient(to right, ${stops.join(', ')})`;
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
 
 interface ResourceLinkProps {
   link: RelatedLink;
@@ -112,28 +135,43 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
                   </span>
                 </div>
               ) : (
-                [
-                  status?.hasReservationInNext1Hour,
-                  status?.hasReservationInNext2Hours,
-                  status?.hasReservationInNext3Hours,
-                  status?.hasReservationInNext4Hours,
-                  status?.hasReservationInNext5Hours,
-                  status?.hasReservationInNext6Hours,
-                ].map((isReserved, index) => {
-                  const currentHour = new Date().getHours();
-                  const displayHour = (currentHour + index + 1) % 24;
+                status?.hourSlots.map((slot, index) => {
+                  const range = `${pad(slot.hour)}:00–${pad((slot.hour + 1) % 24)}:00`;
+                  const label =
+                    slot.status === 'reserved'
+                      ? tTime('hourReserved', { range })
+                      : slot.status === 'partial'
+                        ? tTime('hourPartial', { range })
+                        : tTime('hourFree', { range });
 
                   return (
                     <div
-                      key={index}
-                      className={`flex flex-col items-center justify-center w-8 h-8 rounded-md border border-border shrink-0 font-bold text-xs shadow-md ${
-                        isReserved
+                      key={slot.hour}
+                      className={`relative flex flex-col items-center justify-center w-8 h-8 rounded-md border border-border shrink-0 font-bold text-xs shadow-md ${
+                        slot.status === 'reserved'
                           ? 'bg-red-600 text-white border-dashed'
                           : 'bg-green-400 text-black'
-                      }`}
-                      title={isReserved ? `Reserved ${displayHour}:00` : `Free ${displayHour}:00`}
+                      } ${index === 0 ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : ''}`}
+                      style={
+                        slot.status === 'partial'
+                          ? { background: partialBackground(slot) }
+                          : undefined
+                      }
+                      title={slot.hasFreePractice ? `${label} · ${t('freeReservation')}` : label}
                     >
-                      {displayHour}
+                      <span
+                        className={
+                          slot.status === 'partial' ? 'rounded bg-white/80 px-0.5 text-black' : ''
+                        }
+                      >
+                        {slot.hour}
+                      </span>
+                      {slot.hasFreePractice ? (
+                        <span
+                          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-background bg-emerald-700"
+                          aria-hidden="true"
+                        />
+                      ) : null}
                     </div>
                   );
                 })
@@ -148,12 +186,12 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
           <span className="text-xs text-muted-foreground">
             {status.isCurrentlyFreePractice ? (
               <>
-                🎉 {tTime('freePracticeUntil')} {status.currentReservationEnd} (
+                🎉 {tTime('freePracticeUntil', { time: status.currentReservationEnd })} (
                 {status.currentReservationDuration} {tTime('minutes')})
               </>
             ) : (
               <>
-                🔒 {tTime('reservedUntil')} {status.currentReservationEnd} (
+                🔒 {tTime('reservedUntil', { time: status.currentReservationEnd })} (
                 {status.currentReservationDuration} {tTime('minutes')})
               </>
             )}

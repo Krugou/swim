@@ -57,12 +57,15 @@
     "next6Hours": "Varattu seuraavan 6 tunnin aikana",
     "freeFor": "Vapaana",
     "upcomingReservations": "Tulevat varaukset",
-    "reservedUntil": "Varattu klo",
-    "freePracticeUntil": "Vapaaharjoittelu klo",
+    "reservedUntil": "Varattu klo {time} asti",
+    "freePracticeUntil": "Vapaaharjoittelu klo {time} asti",
     "minutes": "min",
     "updated": "Päivitetty",
     "justNow": "juuri nyt",
-    "ago": "sitten"
+    "ago": "sitten",
+    "hourFree": "{range} vapaa",
+    "hourPartial": "{range} osittain varattu",
+    "hourReserved": "{range} varattu"
   },
   "accessibility": {
     "skipToContent": "Siirry pääsisältöön",

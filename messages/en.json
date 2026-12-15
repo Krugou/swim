@@ -57,12 +57,15 @@
     "next6Hours": "Reserved in next 6 hours",
     "freeFor": "Free for",
     "upcomingReservations": "Upcoming reservations",
-    "reservedUntil": "Reserved until",
-    "freePracticeUntil": "Free practice until",
+    "reservedUntil": "Reserved until {time}",
+    "freePracticeUntil": "Free practice until {time}",
     "minutes": "min",
     "updated": "Updated",
     "justNow": "just now",
-    "ago": "ago"
+    "ago": "ago",
+    "hourFree": "{range} free",
+    "hourPartial": "{range} partly reserved",
+    "hourReserved": "{range} reserved"
   },
   "accessibility": {
     "skipToContent": "Skip to main content",
