@@ -96,14 +96,14 @@ pool) returns just one of several parallel lane bookings.
 `features` are drawn but can't be booked or clicked. They help people
 recognise the hall:
 
-| Kind        | Shape                                                               | Drawn as                                                                                  |
-| ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                         |
-| `whirlpool` | circle                                                              | lighter blue water with a white rim                                                       |
-| `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                |
-| `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                  |
-| `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools |
-| `room`      | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top                          |
+| Kind        | Shape                                                               | Drawn as                                                                                                                |
+| ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                                                       |
+| `whirlpool` | circle                                                              | lighter blue water with a white rim                                                                                     |
+| `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                                              |
+| `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                                                |
+| `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools                               |
+| `room`      | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top and a small wooden sauna with rising steam on the roof |
 
 Features count towards the map's bounds. Tests check that pools and features
 don't overlap (windows excepted).
@@ -251,11 +251,21 @@ These constants live in `PoolMapCanvas.tsx`:
   `KIOSK_IDLE_MS` = 60 s without input. Idle start only happens on desktop
   screens: `(min-width: 1024px) and (hover: hover) and (pointer: fine)`.
   Phones and tablets never start it by themselves.
+- **Fast start**: add `?kiosk` (or `?kiosk=1`) to any page URL, e.g.
+  `/swim/fi/?kiosk`, to start the slideshow on load on any screen, handy for
+  a wall display. Browsers only allow full screen after a click, so press F11
+  or start the browser in kiosk mode for full screen. `?kiosk=0` doesn't
+  start it.
 - **Slides**: one hall every `KIOSK_SLIDE_MS` = 15 s. Each slide shows:
   - the 3D map;
   - per-pool free counts, a bar per lane/part and the next change;
   - a clock.
     All halls' bookings load at once and refresh every 5 minutes.
+  - miniature life (`components/pool-map/scene-life.ts`, the canvas
+    `people` prop): a swimmer in each free lane or pool part, hidden while
+    it's reserved or closed, and people walking beside pools where nothing is
+    in the way. They are hidden when the whole hall is closed and drawn
+    1.8 × life size so they show at map scale.
 - **Exit**: any key, click, touch, scroll or a mouse move over 24 px. Leaving
   full screen also exits. Input in the first 1.5 s is ignored, so the click
   that started kiosk mode doesn't end it.
