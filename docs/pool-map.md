@@ -129,10 +129,13 @@ The arrangement comes from four photos of the hall:
    by a steel edge. That's the teaching pool, in line with the lanes.
 3. **At the other end is a yellow-tiled rectangular pool** with a rope across
    and a handrail. That's the therapy pool, drawn with a yellow rim.
-4. **The round children's pool** with a yellow rim and its small red slide
-   sit **between the teaching pool and the start of the lanes**. The photos suggested the far end at first; the site owner
-   corrected it. The round whirlpool is in the same gap, above the children's pool by
-   the windows (also the site owner's correction).
+4. **The round wading pool (kahluuallas)** with a yellow rim and its small
+   red slide sits **in front of the teaching pool**. It was first labelled a
+   children's pool between the teaching pool and the lanes; the site owner
+   corrected both the name and the place.
+5. **Two round whirlpools** sit in the gap between the teaching pool and the
+   start of the lanes, one by the windows and one below it (the site owner's
+   correction).
 
 Widths, gaps and the exact positions of the round pools are estimates. Check
 them on site or against a floor plan when redesigning.

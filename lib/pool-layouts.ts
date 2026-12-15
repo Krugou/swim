@@ -500,17 +500,21 @@ export const hallLayouts: HallLayout[] = [
     ],
     features: [
       { id: 'ke-windows', kind: 'windows', x: -1.5, y: -0.6, w: 56, h: 0.4 },
+      // Round wading pool with its small slide, in front of the teaching pool
+      // (site owner's correction)
       {
-        id: 'ke-kids',
+        id: 'ke-wading',
         kind: 'kidsPool',
-        label: 'Lastenallas',
-        x: 11.3,
-        y: 8.4,
+        label: 'Kahluuallas',
+        x: 4,
+        y: 19.8,
         r: 2.3,
         rimColor: '#facc15',
       },
-      { id: 'ke-slide', kind: 'slide', x: 14.2, y: 6, w: 1.2, h: 3 },
+      { id: 'ke-slide', kind: 'slide', x: 7, y: 17.4, w: 1.2, h: 3 },
+      // Two whirlpools in the gap between the teaching pool and the lanes
       { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 2.4, r: 1.8 },
+      { id: 'ke-whirl-2', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 8.4, r: 1.8 },
     ],
   },
 ];
