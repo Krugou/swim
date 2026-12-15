@@ -14,3 +14,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Commit after each completed change, using Conventional Commits messages.
 - Run `npm run type-check`, `npm run lint -- --quiet` and `npm test` before committing.
 - The husky pre-commit hook runs related tests, oxlint and `prettier --check` on staged files (in parallel with an incremental type-check). Full tests, lint and E2E run in CI. Fix failures instead of bypassing the hook.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
