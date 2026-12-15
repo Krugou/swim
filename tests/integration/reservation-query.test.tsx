@@ -25,10 +25,11 @@ describe('useReservationData', () => {
       event('2026-12-15 12:30:00', '2026-12-15 13:30:00', 'CETUS ESPOO RY'),
       event('2026-12-15 13:30:00', '2026-12-15 15:00:00', 'Fake Event', 'Fake Event'),
     ];
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ result: events, errors: [] }),
-    });
+    // One request per Helsinki day: today's bookings, then an empty tomorrow
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ result: events, errors: [] }) })
+      .mockResolvedValue({ ok: true, json: async () => ({ result: [], errors: [] }) });
     vi.stubGlobal('fetch', fetchMock);
 
     const queryClient = new QueryClient({
@@ -44,7 +45,8 @@ describe('useReservationData', () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    // A day ahead, so a closed hall can show its next free time after opening
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.current.data?.hasReservationInNext1Hour).toBe(true);
     expect(result.current.data?.upcomingReservations).toEqual([
       { organization: 'CETUS ESPOO RY', resourceName: 'terapia-allas', timeRange: '12:30 - 13:30' },

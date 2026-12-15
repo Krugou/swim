@@ -10,6 +10,8 @@ import {
 } from '@/lib/hooks/use-reservation-data';
 import { type RelatedLink, reservationUrl } from '@/lib/swimming-halls-data';
 import { buildProxyUrl, helsinkiDateString } from '@/lib/reservation-utils';
+import { getFreeStatus } from '@/lib/next-free';
+import { NextFreeTime } from '@/components/NextFreeTime';
 
 const FREE_COLOR = '#4ade80';
 const RESERVED_COLOR = '#dc2626';
@@ -33,9 +35,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 interface ResourceLinkProps {
   link: RelatedLink;
   isOpen?: boolean | undefined;
+  /** The hall's opening hours, to find the next free time while it is closed. */
+  opening?: string | undefined;
 }
 
-export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
+export const ResourceLink = ({ link, isOpen, opening }: ResourceLinkProps) => {
   const { data: status, isLoading, error, dataUpdatedAt, refetch } = useReservationData(link.url);
   const t = useTranslations('status');
   const tReservation = useTranslations('reservation');
@@ -43,10 +47,15 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
   const tErrors = useTranslations('errors');
 
   const proxyUrl = buildProxyUrl(link.url, helsinkiDateString());
+  const free = status ? getFreeStatus(status.reservations, opening) : null;
+  const closed = isOpen === false || free?.kind === 'closed';
 
   const getStatusBadge = (status?: AnalyzedReservationData) => {
     if (!status || isLoading) {
       return null;
+    }
+    if (closed) {
+      return null; // "Closed" is already shown in place of the hour slots
     }
     if (status.hasFreeReservation) {
       return (
@@ -128,7 +137,7 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
               <span className="sr-only">
                 {tReservation('viewReservations')} - {link.relatedLinkName}
               </span>
-              {isOpen === false ? (
+              {closed ? (
                 <div className="flex items-center justify-center w-full py-1">
                   <span className="font-bold text-muted-foreground text-sm uppercase tracking-wider">
                     {t('closed')}
@@ -182,7 +191,10 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
       </div>
       <div className="sm:ml-2 flex flex-col gap-1 w-full">
         {getStatusBadge(status)}
-        {status?.currentReservationEnd && status?.currentReservationDuration !== undefined ? (
+        {free?.kind === 'closed' ? <NextFreeTime status={free} /> : null}
+        {!closed &&
+        status?.currentReservationEnd &&
+        status?.currentReservationDuration !== undefined ? (
           <span className="text-xs text-muted-foreground">
             {status.isCurrentlyFreePractice ? (
               <>
@@ -197,7 +209,8 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
             )}
           </span>
         ) : null}
-        {status?.nextAvailableSlot &&
+        {free?.kind === 'open' &&
+        free.freeMinutes !== null &&
         !status?.hasReservationInNext1Hour &&
         !status?.currentReservationEnd ? (
           <div className="mt-1 flex items-center gap-2 px-3 py-2 bg-emerald-100 dark:bg-emerald-900 border border-border rounded-md shadow-md">
@@ -207,7 +220,7 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
                 {tTime('freeFor')}
               </span>
               <span className="text-base font-bold text-emerald-800 dark:text-emerald-100 font-mono">
-                {status.nextAvailableSlot}
+                {free.freeMinutes} {tTime('minutes')}
               </span>
             </div>
           </div>

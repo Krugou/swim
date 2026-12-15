@@ -8,6 +8,7 @@ import {
   type ReservationData,
 } from '@/lib/hooks/use-reservation-data';
 import type { BestOption } from '@/components/BestCarousel';
+import { checkIsOpen } from '@/lib/opening-hours';
 
 export const useBestOptions = (): { options: BestOption[]; loading: boolean } => {
   const allResourceIds = swimmingHallData.flatMap((hall) =>
@@ -29,6 +30,10 @@ export const useBestOptions = (): { options: BestOption[]; loading: boolean } =>
 
   if (allDataLoaded) {
     swimmingHallData.forEach((hall) => {
+      // A closed hall is never a best option, whatever its bookings say
+      if (!checkIsOpen(hall.opening)) {
+        return;
+      }
       hall.relatedLinks.forEach((link) => {
         const query = queryMap.get(link.url);
         if (!query?.data) {

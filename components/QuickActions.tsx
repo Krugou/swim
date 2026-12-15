@@ -6,20 +6,25 @@ import { shareAvailability } from '@/lib/calendar-export';
 import { useReservationData } from '@/lib/hooks/use-reservation-data';
 import { reservationUrl } from '@/lib/swimming-halls-data';
 import { useState } from 'react';
+import { getFreeStatus } from '@/lib/next-free';
+import { NextFreeTime } from '@/components/NextFreeTime';
 
 interface QuickActionsProps {
   hallName: string;
   linkName: string;
   resourceId: string;
+  /** The hall's opening hours; while closed the next free time is shown. */
+  opening?: string | undefined;
 }
 
-export const QuickActions = ({ hallName, linkName, resourceId }: QuickActionsProps) => {
+export const QuickActions = ({ hallName, linkName, resourceId, opening }: QuickActionsProps) => {
   const { data: status, isLoading } = useReservationData(resourceId);
   const tQuick = useTranslations('quickActions');
   const tStatus = useTranslations('status');
   const [shareSuccess, setShareSuccess] = useState(false);
 
-  const isAvailable = status && !status.hasReservationInNext1Hour;
+  const free = status ? getFreeStatus(status.reservations, opening) : null;
+  const isAvailable = status && free?.kind === 'open' && !status.hasReservationInNext1Hour;
 
   const handleShare = async () => {
     const success = await shareAvailability(hallName, linkName, resourceId, !!isAvailable);
@@ -36,6 +41,16 @@ export const QuickActions = ({ hallName, linkName, resourceId }: QuickActionsPro
           <Loader2 className="h-3 w-3 animate-spin" />
           {tStatus('loading')}
         </span>
+      );
+    }
+    if (free?.kind === 'closed') {
+      return (
+        <>
+          <span className="inline-block px-2 py-1 text-xs font-bold uppercase border border-border bg-slate-600 text-white shadow-md rounded-md">
+            {tStatus('closed')}
+          </span>
+          <NextFreeTime status={free} />
+        </>
       );
     }
     if (status?.hasFreeReservation) {

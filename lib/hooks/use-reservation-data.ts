@@ -79,6 +79,8 @@ export interface AnalyzedReservationData {
   isCurrentlyFreePractice?: boolean | undefined;
   /** The current hour and the next ones, each with its own booking status. */
   hourSlots: HourSlot[];
+  /** The fetched reservations, for working out free times against opening hours. */
+  reservations: ReservationData[];
 }
 
 // Constants
@@ -86,6 +88,8 @@ export const FREE_PRACTICE_TEXT = 'Vapaaharjoitte';
 const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 export const HOUR_SLOT_COUNT = 6;
+/** Fetch a day ahead, so a closed hall can show its next free time after opening. */
+export const FETCH_AHEAD_HOURS = 24;
 
 export const isFreePractice = (reservation: ReservationData): boolean =>
   reservation.reservationType === FREE_PRACTICE_TYPE ||
@@ -263,7 +267,12 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
       hasReservationInNext6Hours = true;
     }
 
-    if (isFreePractice(reservation)) {
+    // Only free practice that is running now or starts within six hours counts
+    if (
+      isFreePractice(reservation) &&
+      reservationEnd > currentTime &&
+      reservationStart <= sixHoursFromNow
+    ) {
       hasFreeReservation = true;
     }
 
@@ -302,6 +311,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
     currentReservationDuration,
     isCurrentlyFreePractice,
     hourSlots: buildHourSlots(data, currentTime),
+    reservations: data,
   };
 };
 
@@ -311,7 +321,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
  */
 export const fetchReservationData = async (
   resourceId: string,
-  futureHours = HOUR_SLOT_COUNT,
+  futureHours = FETCH_AHEAD_HOURS,
 ): Promise<ReservationData[]> => {
   const now = Date.now();
   const dates = getDatesInWindow(

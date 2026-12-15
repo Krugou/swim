@@ -65,7 +65,14 @@
     "ago": "sitten",
     "hourFree": "{range} vapaa",
     "hourPartial": "{range} osittain varattu",
-    "hourReserved": "{range} varattu"
+    "hourReserved": "{range} varattu",
+    "nextFree": "Seuraavaksi vapaana",
+    "noFreeSoon": "Ei vapaata aikaa tiedossa",
+    "today": "tänään",
+    "tomorrow": "huomenna",
+    "freeRange": "{day} {start}–{end}",
+    "freeFrom": "{day} klo {start} alkaen",
+    "opensAt": "Halli aukeaa {day} klo {time}"
   },
   "accessibility": {
     "skipToContent": "Siirry pääsisältöön",

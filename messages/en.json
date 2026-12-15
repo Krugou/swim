@@ -65,7 +65,14 @@
     "ago": "ago",
     "hourFree": "{range} free",
     "hourPartial": "{range} partly reserved",
-    "hourReserved": "{range} reserved"
+    "hourReserved": "{range} reserved",
+    "nextFree": "Next free",
+    "noFreeSoon": "No free time known yet",
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "freeRange": "{day} {start}–{end}",
+    "freeFrom": "{day} from {start}",
+    "opensAt": "Hall opens {day} at {time}"
   },
   "accessibility": {
     "skipToContent": "Skip to main content",

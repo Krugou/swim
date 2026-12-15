@@ -98,7 +98,7 @@ export const SwimmingHallCard = ({
         <CardContent>
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-4" role="list">
             {links.map((link) => (
-              <ResourceLink key={link.url} link={link} isOpen={isOpen} />
+              <ResourceLink key={link.url} link={link} isOpen={isOpen} opening={opening} />
             ))}
           </ul>
         </CardContent>

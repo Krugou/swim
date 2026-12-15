@@ -195,6 +195,7 @@ export const HallDetails = ({ hall, onClose }: HallDetailsProps) => {
                   hallName={hall.swimmingHallName}
                   linkName={link.relatedLinkName}
                   resourceId={link.url}
+                  opening={hall.opening}
                 />
               ))}
             </div>

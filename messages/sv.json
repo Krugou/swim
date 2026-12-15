@@ -65,7 +65,14 @@
     "ago": "sedan",
     "hourFree": "{range} ledig",
     "hourPartial": "{range} delvis reserverad",
-    "hourReserved": "{range} reserverad"
+    "hourReserved": "{range} reserverad",
+    "nextFree": "Nästa lediga tid",
+    "noFreeSoon": "Ingen ledig tid känd ännu",
+    "today": "i dag",
+    "tomorrow": "i morgon",
+    "freeRange": "{day} {start}–{end}",
+    "freeFrom": "{day} från kl. {start}",
+    "opensAt": "Hallen öppnar {day} kl. {time}"
   },
   "accessibility": {
     "skipToContent": "Hoppa till huvudinnehåll",
