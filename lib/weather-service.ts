@@ -175,3 +175,17 @@ export function getWeatherConditionKey(symbolCode: string): WeatherConditionKey 
   }
   return 'partlyCloudy';
 }
+
+export type Precipitation = 'snow' | 'rain' | null;
+
+/** What is falling, from a met.no symbol code like "lightsnowshowers_night". */
+export const precipitationFrom = (symbolCode: string | undefined): Precipitation => {
+  const code = symbolCode ?? '';
+  if (/snow|sleet/.test(code)) {
+    return 'snow';
+  }
+  if (/rain|drizzle/.test(code)) {
+    return 'rain';
+  }
+  return null;
+};

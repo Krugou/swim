@@ -6,6 +6,7 @@ import { getLayoutBounds, type HallFeature, type HallLayout } from '@/lib/pool-l
 import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { createSceneLife } from '@/components/pool-map/scene-life';
+import type { Precipitation } from '@/lib/weather-service';
 import { cn } from '@/lib/utils';
 
 /**
@@ -79,6 +80,10 @@ interface PoolMapCanvasProps {
   people?: boolean;
   /** Swimmers per free lane (1–3), from the hall's typical busyness. */
   swimmersPerLane?: number;
+  /** Dim, moonlit scene for after dark; the pools keep glowing. */
+  night?: boolean;
+  /** Snow or rain falling on outdoor pools. */
+  weather?: Precipitation;
   className?: string;
 }
 
@@ -152,6 +157,8 @@ export const PoolMapCanvas = ({
   largeLabels = false,
   people = false,
   swimmersPerLane = 1,
+  night = false,
+  weather = null,
   className,
 }: PoolMapCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -240,8 +247,17 @@ export const PoolMapCanvas = ({
     };
 
     // Light: soft sky light plus a sun that casts shadows from the blocks
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4a5c, is3d ? 1.6 : 2.6));
-    const sun = new THREE.DirectionalLight(0xffffff, is3d ? 1.6 : 0.6);
+    // At night: a dim blue sky and moonlight; the water shader stays bright, so
+    // the pools glow like lit pools in a dark hall
+    scene.add(
+      night
+        ? new THREE.HemisphereLight(0x8aa2d8, 0x0b1220, is3d ? 0.75 : 1.3)
+        : new THREE.HemisphereLight(0xffffff, 0x3b4a5c, is3d ? 1.6 : 2.6),
+    );
+    const sun = new THREE.DirectionalLight(
+      night ? 0xa8bcff : 0xffffff,
+      (is3d ? 1.6 : 0.6) * (night ? 0.35 : 1),
+    );
     const cx = frame.x + frame.w / 2;
     const cz = frame.y + frame.h / 2;
     sun.position.set(cx - frame.w * 0.4, 40, cz + frame.h * 0.6);
@@ -527,6 +543,7 @@ export const PoolMapCanvas = ({
       frame,
       track,
       people,
+      weather,
       castShadow: is3d,
       waterY: WATER_Y,
       rimWidth: RIM_WIDTH,
@@ -723,7 +740,7 @@ export const PoolMapCanvas = ({
       cells.clear();
       requestRenderRef.current = () => {};
     };
-  }, [layout, view, frame, labels, autoRotate, people]);
+  }, [layout, view, frame, labels, autoRotate, people, night, weather]);
 
   // Recolour and resize cells when the states change (also after a rebuild)
   useEffect(() => {

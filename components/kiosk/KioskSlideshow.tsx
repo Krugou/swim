@@ -4,13 +4,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 import { Loader2, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { KioskQrCode } from '@/components/kiosk/KioskQrCode';
 import { PoolMapCanvas } from '@/components/pool-map/PoolMapCanvas';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { crowdLevel, swimmersPerLane } from '@/lib/crowd';
 import { useCrowdSummary } from '@/lib/hooks/use-crowd-summary';
 import { useHallsBookings } from '@/lib/hooks/use-hall-bookings';
 import { KIOSK_SLIDE_MS, nextSlide, watchActivity } from '@/lib/kiosk';
-import { checkIsOpen } from '@/lib/opening-hours';
+import { isDark } from '@/lib/daylight';
+import { checkIsOpen, getHallDay, type HallDay } from '@/lib/opening-hours';
+import { fetchWeatherData, precipitationFrom } from '@/lib/weather-service';
 import { hallLayouts, type PoolArea } from '@/lib/pool-layouts';
 import { computeCellStates, summarizePool, type CellState } from '@/lib/pool-status';
 import { swimmingHallData } from '@/lib/swimming-halls-data';
@@ -20,8 +24,59 @@ const CLOCK_MS = 30_000;
 const formatTime = (date: Date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
-const openingFor = (hallName: string) =>
-  swimmingHallData.find((hall) => hall.swimmingHallName === hallName)?.opening;
+const basePath = process.env.NODE_ENV === 'production' ? '/swim' : '';
+
+const hallFor = (hallName: string) =>
+  swimmingHallData.find((hall) => hall.swimmingHallName === hallName);
+
+const openingFor = (hallName: string) => hallFor(hallName)?.opening;
+
+const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/** Today's opening hours as a bar, or when the hall opens next. */
+const HallHours = ({ day, now }: { day: HallDay; now: Date }) => {
+  const t = useTranslations('kiosk');
+  const locale = useLocale();
+  if (day.open) {
+    const total = day.closesAt.getTime() - day.opensAt.getTime();
+    const done = Math.min(1, Math.max(0, (now.getTime() - day.opensAt.getTime()) / total));
+    return (
+      <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+        <div className="flex items-baseline justify-between text-sm text-white/70">
+          <span>{formatTime(day.opensAt)}</span>
+          <span className="text-lg font-semibold text-white">
+            {t('closesAt', { time: formatTime(day.closesAt) })}
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+          <div className="h-full rounded-full bg-cyan-300" style={{ width: `${done * 100}%` }} />
+        </div>
+      </div>
+    );
+  }
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  let opens: string | null = null;
+  if (day.opensAt) {
+    const time = formatTime(day.opensAt);
+    if (isSameDay(day.opensAt, now)) {
+      opens = t('opensAt', { time });
+    } else if (isSameDay(day.opensAt, tomorrow)) {
+      opens = t('opensTomorrow', { time });
+    } else {
+      opens = t('opensOn', {
+        day: day.opensAt.toLocaleDateString(locale, { weekday: 'long' }),
+        time,
+      });
+    }
+  }
+  return (
+    <div className="rounded-2xl bg-white/10 px-4 py-3">
+      <p className="text-lg font-semibold">{t('closedNow')}</p>
+      {opens ? <p className="text-sm text-white/70">{opens}</p> : null}
+    </div>
+  );
+};
 
 interface PoolPanelProps {
   pool: PoolArea;
@@ -83,6 +138,15 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
   const crowd = useCrowdSummary();
   const count = halls.length;
   const current = halls[index % count];
+  const hall = current ? hallFor(current.layout.hallName) : undefined;
+  const hasOutdoorPool = Boolean(current?.layout.pools.some((pool) => pool.season));
+  const weather = useQuery({
+    queryKey: ['kiosk-weather', hall?.swimmingHallName],
+    queryFn: () => fetchWeatherData(hall?.latitude ?? 0, hall?.longitude ?? 0),
+    enabled: Boolean(hall) && hasOutdoorPool,
+    staleTime: 30 * 60 * 1000,
+  });
+  const siteUrl = `${window.location.origin}${basePath}/${locale}/`;
 
   useEffect(() => {
     const clock = setInterval(() => setNow(new Date()), CLOCK_MS);
@@ -115,7 +179,9 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
     };
   }, []);
 
-  const hallOpen = current ? checkIsOpen(openingFor(current.layout.hallName), now) : false;
+  const opening = current ? openingFor(current.layout.hallName) : undefined;
+  const hallOpen = current ? checkIsOpen(opening, now) : false;
+  const hallDay = opening ? getHallDay(opening, now) : null;
   const states = useMemo(
     () => (current ? computeCellStates(current.layout, current.bookings, now, hallOpen) : {}),
     [current, now, hallOpen],
@@ -181,7 +247,9 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
           exit={{ opacity: 0, scale: 1.02 }}
           transition={{ duration: 0.6 }}
         >
-          <div className="relative min-h-0">
+          <div
+            className={`relative min-h-0 transition-opacity duration-700 ${hallOpen ? '' : 'opacity-45'}`}
+          >
             <PoolMapCanvas
               layout={current.layout}
               states={states}
@@ -190,6 +258,8 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
               fill
               largeLabels
               people
+              night={isDark(now) || !hallOpen}
+              weather={hasOutdoorPool ? precipitationFrom(weather.data?.symbolCode) : null}
               swimmersPerLane={swimmersPerLane(
                 crowdLevel(crowd.data, current.layout.hallName, now),
               )}
@@ -205,7 +275,9 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
             ) : null}
           </div>
           <aside className="flex min-h-0 flex-col gap-4 overflow-hidden">
-            {!hallOpen ? (
+            {hallDay ? (
+              <HallHours day={hallDay} now={now} />
+            ) : !hallOpen ? (
               <p className="rounded-2xl bg-white/10 px-4 py-3 text-lg font-semibold">
                 {tMap('hallClosed')}
               </p>
@@ -213,7 +285,7 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
             {current.error ? (
               <p className="rounded-2xl bg-red-500/20 px-4 py-3">{tMap('error')}</p>
             ) : null}
-            <ul className="flex flex-col gap-4">
+            <ul className="flex min-h-0 flex-col gap-4 overflow-hidden">
               {current.layout.pools.map((pool) => (
                 <PoolPanel key={pool.id} pool={pool} states={states} />
               ))}
@@ -223,7 +295,7 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
       </AnimatePresence>
 
       {/* Legend, progress and exit hint */}
-      <footer className="flex items-center justify-between gap-6 px-10 pb-8 text-sm text-white/70">
+      <footer className="flex items-center justify-between gap-6 px-10 pb-6 text-sm text-white/70">
         <ul className="flex gap-5" aria-label={tMap('legend')}>
           {(['free', 'reserved', 'closed'] as const).map((status) => (
             <li key={status} className="flex items-center gap-2">
@@ -259,7 +331,10 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
             </span>
           ))}
         </div>
-        <p>{t('exitHint')}</p>
+        <div className="flex items-center gap-6">
+          <p>{t('exitHint')}</p>
+          <KioskQrCode url={siteUrl} label={t('scan')} />
+        </div>
       </footer>
     </div>
   );

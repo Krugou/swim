@@ -247,6 +247,12 @@
     "nextFree": "First one frees up at {time}",
     "nextBooked": "Next booking at {time}",
     "freeRestOfDay": "Free for the rest of the day",
-    "slide": "Hall {current} of {total}"
+    "slide": "Hall {current} of {total}",
+    "closesAt": "Closes at {time}",
+    "opensAt": "Opens at {time}",
+    "opensTomorrow": "Opens tomorrow at {time}",
+    "opensOn": "Opens {day} at {time}",
+    "closedNow": "Closed",
+    "scan": "Open this site on your phone"
   }
 }

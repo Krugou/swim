@@ -247,6 +247,12 @@
     "nextFree": "Ensimmäinen vapautuu klo {time}",
     "nextBooked": "Seuraava varaus klo {time}",
     "freeRestOfDay": "Vapaana loppupäivän",
-    "slide": "Halli {current}/{total}"
+    "slide": "Halli {current}/{total}",
+    "closesAt": "Sulkeutuu klo {time}",
+    "opensAt": "Avautuu klo {time}",
+    "opensTomorrow": "Avautuu huomenna klo {time}",
+    "opensOn": "Avautuu {day} klo {time}",
+    "closedNow": "Suljettu",
+    "scan": "Avaa sivu puhelimella"
   }
 }

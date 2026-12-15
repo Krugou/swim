@@ -247,6 +247,12 @@
     "nextFree": "Den första blir ledig kl. {time}",
     "nextBooked": "Nästa bokning kl. {time}",
     "freeRestOfDay": "Ledig resten av dagen",
-    "slide": "Hall {current} av {total}"
+    "slide": "Hall {current} av {total}",
+    "closesAt": "Stänger kl. {time}",
+    "opensAt": "Öppnar kl. {time}",
+    "opensTomorrow": "Öppnar i morgon kl. {time}",
+    "opensOn": "Öppnar {day} kl. {time}",
+    "closedNow": "Stängt",
+    "scan": "Öppna sidan i mobilen"
   }
 }

@@ -72,3 +72,33 @@ export const checkIsOpen = (opening?: string, at: Date = new Date()): boolean =>
   const hours = getOpeningHours(opening, at);
   return hours !== null && at >= hours.open && at < hours.close;
 };
+
+export type HallDay =
+  { open: true; opensAt: Date; closesAt: Date } | { open: false; opensAt: Date | null };
+
+/**
+ * Whether the hall is open now, and when it closes or next opens (looking up
+ * to a week ahead). Without opening hours the hall counts as closed with no
+ * known opening, so callers can fall back to their own default.
+ */
+export const getHallDay = (opening: string | undefined, now: Date): HallDay => {
+  if (!opening) {
+    return { open: false, opensAt: null };
+  }
+  const today = getOpeningHours(opening, now);
+  if (today && now >= today.open && now < today.close) {
+    return { open: true, opensAt: today.open, closesAt: today.close };
+  }
+  if (today && now < today.open) {
+    return { open: false, opensAt: today.open };
+  }
+  for (let days = 1; days <= 7; days += 1) {
+    const day = new Date(now);
+    day.setDate(day.getDate() + days);
+    const hours = getOpeningHours(opening, day);
+    if (hours) {
+      return { open: false, opensAt: hours.open };
+    }
+  }
+  return { open: false, opensAt: null };
+};

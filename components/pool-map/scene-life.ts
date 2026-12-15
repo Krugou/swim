@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getFeatureRect, type HallLayout } from '@/lib/pool-layouts';
 import type { CellState } from '@/lib/pool-status';
+import type { Precipitation } from '@/lib/weather-service';
 
 /**
  * Miniature life for the pool map: saunas with rising steam and showers
@@ -49,6 +50,8 @@ export interface SceneLifeOptions {
   track: Track;
   /** Add swimmers and walkers (kiosk); saunas are always shown. */
   people: boolean;
+  /** Snow or rain over outdoor (seasonal) pools. */
+  weather?: Precipitation;
   castShadow: boolean;
   waterY: number;
   rimWidth: number;
@@ -102,7 +105,18 @@ interface Swimmer extends Mover {
 }
 
 export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
-  const { scene, layout, frame, track, people, castShadow, waterY, rimWidth, roomHeight } = options;
+  const {
+    scene,
+    layout,
+    frame,
+    track,
+    people,
+    weather = null,
+    castShadow,
+    waterY,
+    rimWidth,
+    roomHeight,
+  } = options;
   const random = seeded(layout.hallName);
   const materials = new Map<string, THREE.MeshStandardMaterial>();
   const material = (color: string) => {
@@ -267,7 +281,57 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     swirls.push(group);
   }
 
+  // ---- Snow or rain over outdoor pools ------------------------------------
+  const FALL_TOP = 7;
+  const falls: { points: THREE.Points; base: Float32Array; speed: number; drift: number }[] = [];
+  if (weather) {
+    for (const pool of layout.pools) {
+      if (!pool.season) {
+        continue;
+      }
+      const count = Math.min(600, Math.round(pool.w * pool.h * (weather === 'snow' ? 0.5 : 0.8)));
+      const base = new Float32Array(count * 3);
+      for (let i = 0; i < count; i += 1) {
+        base[i * 3] = pool.x - 1 + random() * (pool.w + 2);
+        base[i * 3 + 1] = random() * FALL_TOP;
+        base[i * 3 + 2] = pool.y - 1 + random() * (pool.h + 2);
+      }
+      const geometry = track(new THREE.BufferGeometry());
+      geometry.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
+      const points = new THREE.Points(
+        geometry,
+        track(
+          new THREE.PointsMaterial({
+            color: weather === 'snow' ? '#ffffff' : '#93c5fd',
+            size: weather === 'snow' ? 0.35 : 0.16,
+            transparent: true,
+            opacity: weather === 'snow' ? 0.95 : 0.7,
+            depthWrite: false,
+          }),
+        ),
+      );
+      scene.add(points);
+      falls.push({
+        points,
+        base,
+        speed: weather === 'snow' ? 1.1 : 9,
+        drift: weather === 'snow' ? 0.4 : 0,
+      });
+    }
+  }
+
   const updateSteam = (elapsed: number) => {
+    for (const fall of falls) {
+      const position = fall.points.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const array = position.array as Float32Array;
+      for (let i = 0; i < array.length; i += 3) {
+        const startY = fall.base[i + 1] ?? 0;
+        // Falls from the top and wraps round at the ground
+        array[i] = (fall.base[i] ?? 0) + Math.sin(elapsed * 0.7 + i) * fall.drift;
+        array[i + 1] = FALL_TOP - ((FALL_TOP - startY + elapsed * fall.speed) % FALL_TOP);
+      }
+      position.needsUpdate = true;
+    }
     for (const swirl of swirls) {
       swirl.rotation.y = -elapsed * 1.4;
     }

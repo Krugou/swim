@@ -442,7 +442,7 @@ export const hallLayouts: HallLayout[] = [
         id: 'lv-women',
         kind: 'room',
         label: 'Naisten pukuhuone',
-        x: 30,
+        x: 33,
         y: -9.5,
         w: 14,
         h: 6.5,
