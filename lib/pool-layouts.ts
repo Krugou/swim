@@ -99,9 +99,11 @@ interface LanePoolOptions {
   y: number;
   length: number;
   poolId: string;
-  /** Lane resource IDs, lane 1 first (top). */
+  /** Lane resource IDs, lane 1 first (at the top unless `lane1Front`). */
   laneIds: string[];
   laneLabels?: string[];
+  /** Draw lane 1 at the front (bottom of the map) instead of the back. */
+  lane1Front?: boolean;
 }
 
 const lanePool = ({
@@ -113,6 +115,7 @@ const lanePool = ({
   poolId,
   laneIds,
   laneLabels,
+  lane1Front = false,
 }: LanePoolOptions): PoolArea => ({
   id,
   name,
@@ -125,7 +128,7 @@ const lanePool = ({
     id: `${id}-lane-${i + 1}`,
     label: laneLabels?.[i] ?? `${i + 1}`,
     x,
-    y: y + i * LANE,
+    y: y + (lane1Front ? laneIds.length - 1 - i : i) * LANE,
     w: length,
     h: LANE,
     covers: [laneId, poolId],
@@ -495,6 +498,8 @@ export const hallLayouts: HallLayout[] = [
         y: 5.25,
         length: 25,
         poolId: '1374',
+        // Lane 1 is on the front side (site owner's correction)
+        lane1Front: true,
         laneIds: range(1379, 4),
       }),
       // Therapy pool 12.5 m, yellow tiles, at the other end of the lane pool

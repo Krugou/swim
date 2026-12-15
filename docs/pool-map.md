@@ -125,6 +125,8 @@ The arrangement comes from four photos of the hall:
 1. **Two photos face each other down the lane pool.** In one the window wall
    is on the right, in the other on the left. So the windows run along one
    long side.
+   Lane 1 is on the front side, away from the windows (`lane1Front`, site
+   owner's correction).
 2. **At one end, past the lanes, is a section without lane ropes,** separated
    by a steel edge. That's the teaching pool, in line with the lanes.
 3. **At the other end is a yellow-tiled rectangular pool** with a rope across
