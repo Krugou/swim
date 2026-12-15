@@ -1,5 +1,6 @@
+// Public calendar of Espoo's booking system (Enkora). Append comma-separated resource IDs.
 export const reservationUrl =
-  'https://resurssivaraus.espoo.fi/liikunnantilavaraus/haku/?ResourceIDs=';
+  'https://espoovaraukset.espoo.fi/espoovaraukset/ng/shop/public-calendar?service=10&view=week&resource=';
 
 export interface RelatedLink {
   relatedLinkName: string;
@@ -31,19 +32,19 @@ export const swimmingHallData: SwimmingHall[] = [
     relatedLinks: [
       {
         relatedLinkName: 'Terapia-allas',
-        url: '24790',
+        url: '1443',
       },
       {
         relatedLinkName: 'Kuntosali',
-        url: '24847',
+        url: '1438',
       },
       {
         relatedLinkName: '50m, koko allas',
-        url: '24767',
+        url: '1428',
       },
       {
         relatedLinkName: 'Swim',
-        url: '24767,24790',
+        url: '1428,1443',
       },
     ],
   },
@@ -59,27 +60,27 @@ export const swimmingHallData: SwimmingHall[] = [
     relatedLinks: [
       {
         relatedLinkName: 'Terapia-allas',
-        url: '18509',
+        url: '1413',
       },
       {
         relatedLinkName: 'Kuntosali',
-        url: '16083',
+        url: '1389',
       },
       {
         relatedLinkName: 'Maauimala, koko allas',
-        url: '19191',
+        url: '1390',
       },
       {
         relatedLinkName: 'Iso allas, koko allas',
-        url: '16074',
+        url: '1388',
       },
       {
         relatedLinkName: 'Swim',
-        url: '18509,16074',
+        url: '1413,1388',
       },
       {
         relatedLinkName: 'Swim(summer)',
-        url: '18509,19191,16074',
+        url: '1413,1390,1388',
       },
     ],
   },
@@ -95,15 +96,15 @@ export const swimmingHallData: SwimmingHall[] = [
     relatedLinks: [
       {
         relatedLinkName: 'Kuntosali 1 (yläsali)',
-        url: '16765',
+        url: '1367',
       },
       {
         relatedLinkName: 'Vapaaharjoittelukuntosali',
-        url: '15958',
+        url: '1373',
       },
       {
         relatedLinkName: '50 m, koko allas',
-        url: '15939',
+        url: '1356',
       },
     ],
   },
@@ -119,19 +120,19 @@ export const swimmingHallData: SwimmingHall[] = [
     relatedLinks: [
       {
         relatedLinkName: 'Terapia-allas',
-        url: '16650',
+        url: '1383',
       },
       {
         relatedLinkName: 'Kuntosali',
-        url: '16654',
+        url: '1375',
       },
       {
         relatedLinkName: 'Iso allas, koko allas',
-        url: '16645',
+        url: '1374',
       },
       {
         relatedLinkName: 'Swim',
-        url: '16650,16645',
+        url: '1383,1374',
       },
     ],
   },
@@ -146,12 +147,8 @@ export const swimmingHallData: SwimmingHall[] = [
     address: 'Olarin tennistie 1, 02210 Espoo',
     relatedLinks: [
       {
-        relatedLinkName: 'Koko allas',
-        url: '15968',
-      },
-      {
         relatedLinkName: 'Kuntosali',
-        url: '15967',
+        url: '1444',
       },
     ],
   },

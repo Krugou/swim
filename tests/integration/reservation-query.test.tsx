@@ -6,21 +6,28 @@ import { useReservationData } from '@/lib/hooks/use-reservation-data';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('useReservationData', () => {
   it('fetches a resource and analyzes its upcoming reservations', async () => {
-    const now = Date.now();
-    const reservations = [
-      {
-        start: new Date(now + 30 * 60 * 1000).toISOString(),
-        end: new Date(now + 90 * 60 * 1000).toISOString(),
-        title: 'Espoo  Matinkylä, 50m pool  12:30-13:30',
-      },
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T10:00:00.000Z')); // 12:00 in Helsinki
+    const event = (start: string, end: string, title: string, type = 'Harjoitusvaraus') => ({
+      reservation_type_name: type,
+      title,
+      resource_id: '1443',
+      resource_name_html: '<span class="resource_name">Matinkylän uimahalli, terapia-allas</span>',
+      start,
+      end,
+    });
+    const events = [
+      event('2026-12-15 12:30:00', '2026-12-15 13:30:00', 'CETUS ESPOO RY'),
+      event('2026-12-15 13:30:00', '2026-12-15 15:00:00', 'Fake Event', 'Fake Event'),
     ];
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => reservations,
+      json: async () => ({ result: events, errors: [] }),
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -31,7 +38,7 @@ describe('useReservationData', () => {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
 
-    const { result } = renderHook(() => useReservationData('24790'), { wrapper });
+    const { result } = renderHook(() => useReservationData('1443'), { wrapper });
 
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true);
@@ -39,7 +46,9 @@ describe('useReservationData', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(result.current.data?.hasReservationInNext1Hour).toBe(true);
-    expect(result.current.data?.upcomingReservations).toHaveLength(1);
+    expect(result.current.data?.upcomingReservations).toEqual([
+      { organization: 'CETUS ESPOO RY', resourceName: 'terapia-allas', timeRange: '12:30 - 13:30' },
+    ]);
     queryClient.clear();
   });
 });

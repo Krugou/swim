@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useReservationData, type AnalyzedReservationData } from '@/lib/hooks/use-reservation-data';
 import { type RelatedLink, reservationUrl } from '@/lib/swimming-halls-data';
-import { getTimeWindow, buildProxyUrl } from '@/lib/reservation-utils';
+import { buildProxyUrl, helsinkiDateString } from '@/lib/reservation-utils';
 
 interface ResourceLinkProps {
   link: RelatedLink;
@@ -19,8 +19,7 @@ export const ResourceLink = ({ link, isOpen }: ResourceLinkProps) => {
   const tTime = useTranslations('timeIndicators');
   const tErrors = useTranslations('errors');
 
-  const timeWindow = getTimeWindow();
-  const proxyUrl = buildProxyUrl(link.url, timeWindow);
+  const proxyUrl = buildProxyUrl(link.url, helsinkiDateString());
 
   const getStatusBadge = (status?: AnalyzedReservationData) => {
     if (!status || isLoading) {

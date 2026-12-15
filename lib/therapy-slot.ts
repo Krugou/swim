@@ -1,4 +1,7 @@
-import { FREE_PRACTICE_TEXT, type ReservationData } from '@/lib/hooks/use-reservation-data';
+import {
+  isFreePractice as isFreePracticeReservation,
+  type ReservationData,
+} from '@/lib/hooks/use-reservation-data';
 
 export const MIN_OFFSET_MS = 2 * 60 * 60 * 1000;
 export const LOOKAHEAD_HOURS = 12;
@@ -21,7 +24,7 @@ export interface TherapyCandidate extends TherapySlot {
   distanceKm?: number | undefined;
 }
 
-const isFreePractice = (r: ReservationData): boolean => r.title.includes(FREE_PRACTICE_TEXT);
+const isFreePractice = (r: ReservationData): boolean => isFreePracticeReservation(r);
 
 /**
  * Finds the earliest usable slot starting at or after `now + minOffsetMs`.

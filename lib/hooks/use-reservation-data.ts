@@ -1,6 +1,13 @@
 'use client';
 
 import { useQuery, useQueries } from '@tanstack/react-query';
+import {
+  fetchEspooEvents,
+  FREE_PRACTICE_TYPE,
+  getDatesInWindow,
+  isPlaceholderEvent,
+  toReservationData,
+} from '@/lib/reservation-utils';
 
 export interface ReservationData {
   start: string;
@@ -13,6 +20,10 @@ export interface ReservationData {
   editable?: boolean;
   isOwn?: boolean;
   eventID?: number;
+  reservationType?: string;
+  organization?: string;
+  resourceName?: string;
+  timeRange?: string;
 }
 
 export interface ReservationDetails {
@@ -57,24 +68,23 @@ export interface AnalyzedReservationData {
 
 // Constants
 export const FREE_PRACTICE_TEXT = 'Vapaaharjoitte';
-const FOUR_HOURS_IN_SECONDS = 4 * 60 * 60;
+const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
 
-// Helper functions
-const getTimeWindow = (futureHours = 4): { start: number; end: number } => {
-  const nowInSeconds = Math.floor(Date.now() / 1000);
-  return {
-    start: nowInSeconds - FOUR_HOURS_IN_SECONDS,
-    end: nowInSeconds + futureHours * 60 * 60,
-  };
-};
-
-const buildProxyUrl = (resourceId: string, timeWindow: { start: number; end: number }): string => {
-  const cityUrl = `https://resurssivaraus.espoo.fi/Tailored/prime_product_intranet/espoo/web/Calendar/ReservationData.aspx?resourceid%5B%5D=${resourceId}&start=${timeWindow.start}&end=${timeWindow.end}&_=${timeWindow.start}`;
-  return `https://proxy.aleksi-nokelainen.workers.dev/?url=${encodeURIComponent(cityUrl)}`;
-};
+export const isFreePractice = (reservation: ReservationData): boolean =>
+  reservation.reservationType === FREE_PRACTICE_TYPE ||
+  reservation.title.includes(FREE_PRACTICE_TEXT);
 
 // Parse reservation title to extract organization and resource details
-const parseReservationTitle = (title: string): ReservationDetails => {
+const parseReservationTitle = (reservation: ReservationData): ReservationDetails => {
+  if (reservation.organization !== undefined) {
+    return {
+      organization: reservation.organization || 'Unknown',
+      resourceName: reservation.resourceName || 'Unknown',
+      timeRange: reservation.timeRange ?? '',
+    };
+  }
+
+  const { title } = reservation;
   const parts = title.split('  ').filter((part) => part.trim());
 
   let organization = 'Unknown';
@@ -145,7 +155,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
     const minutes = reservationEnd.getMinutes().toString().padStart(2, '0');
     currentReservationEnd = `${hours}:${minutes}`;
     currentReservationDuration = minutesRemaining;
-    isCurrentlyFreePractice = currentReservation.title.includes(FREE_PRACTICE_TEXT);
+    isCurrentlyFreePractice = isFreePractice(currentReservation);
   }
 
   sortedData.forEach((reservation) => {
@@ -176,7 +186,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
       hasReservationInNext6Hours = true;
     }
 
-    if (reservation.title.includes(FREE_PRACTICE_TEXT)) {
+    if (isFreePractice(reservation)) {
       hasFreeReservation = true;
     }
 
@@ -185,7 +195,7 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
       reservationStart <= sixHoursFromNow &&
       upcomingReservations.length < 3
     ) {
-      upcomingReservations.push(parseReservationTitle(reservation.title));
+      upcomingReservations.push(parseReservationTitle(reservation));
     }
   });
 
@@ -217,19 +227,26 @@ export const analyzeReservations = (data: ReservationData[]): AnalyzedReservatio
   };
 };
 
+/**
+ * Fetches reservations for one or more comma-separated resource IDs, covering
+ * the last four hours up to `futureHours` ahead (one request per Helsinki day).
+ */
 export const fetchReservationData = async (
   resourceId: string,
   futureHours = 4,
 ): Promise<ReservationData[]> => {
-  const timeWindow = getTimeWindow(futureHours);
-  const proxyUrl = buildProxyUrl(resourceId, timeWindow);
+  const now = Date.now();
+  const dates = getDatesInWindow(
+    new Date(now - FOUR_HOURS_MS),
+    new Date(now + futureHours * 60 * 60 * 1000),
+  );
 
-  const response = await fetch(proxyUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch reservation data: ${response.statusText}`);
-  }
+  const days = await Promise.all(dates.map((date) => fetchEspooEvents(resourceId, date)));
 
-  return response.json();
+  return days
+    .flat()
+    .filter((event) => !isPlaceholderEvent(event))
+    .map(toReservationData);
 };
 
 export const useReservationData = (resourceId: string) =>

@@ -26,51 +26,53 @@ const swimmingHalls = [
     id: 'matinkylan-uimahalli',
     name: 'Matinkylän uimahalli',
     resources: [
-      { id: '24790', name: 'Terapia-allas' },
-      { id: '24847', name: 'Kuntosali' },
-      { id: '24767', name: '50m, koko allas' },
+      { id: '1443', name: 'Terapia-allas' },
+      { id: '1438', name: 'Kuntosali' },
+      { id: '1428', name: '50m, koko allas' },
     ],
   },
   {
     id: 'leppavaaran-uimahalli',
     name: 'Leppävaaran uimahalli',
     resources: [
-      { id: '18509', name: 'Terapia-allas' },
-      { id: '16083', name: 'Kuntosali' },
-      { id: '19191', name: 'Maauimala, koko allas' },
-      { id: '16074', name: 'Iso allas, koko allas' },
+      { id: '1413', name: 'Terapia-allas' },
+      { id: '1389', name: 'Kuntosali' },
+      { id: '1390', name: 'Maauimala, koko allas' },
+      { id: '1388', name: 'Iso allas, koko allas' },
     ],
   },
   {
     id: 'espoonlahden-uimahalli',
     name: 'Espoonlahden uimahalli',
     resources: [
-      { id: '16765', name: 'Kuntosali 1 (yläsali)' },
-      { id: '15958', name: 'Vapaaharjoittelukuntosali' },
-      { id: '15939', name: '50 m, koko allas' },
+      { id: '1367', name: 'Kuntosali 1 (yläsali)' },
+      { id: '1373', name: 'Vapaaharjoittelukuntosali' },
+      { id: '1356', name: '50 m, koko allas' },
     ],
   },
   {
     id: 'keski-espoon-uimahalli',
     name: 'Keski-Espoon uimahalli',
     resources: [
-      { id: '16650', name: 'Terapia-allas' },
-      { id: '16654', name: 'Kuntosali' },
-      { id: '16645', name: 'Iso allas, koko allas' },
+      { id: '1383', name: 'Terapia-allas' },
+      { id: '1375', name: 'Kuntosali' },
+      { id: '1374', name: 'Iso allas, koko allas' },
     ],
   },
   {
     id: 'olari-uimahalli',
     name: 'Olari uimahalli',
-    resources: [
-      { id: '15968', name: 'Koko allas' },
-      { id: '15967', name: 'Kuntosali' },
-    ],
+    // The new booking system lists no pool for Olari, only the gym
+    resources: [{ id: '1444', name: 'Kuntosali' }],
   },
 ];
 
-const FOUR_HOURS_SEC = 4 * 60 * 60;
-const PROXY_BASE = 'https://proxy.aleksi-nokelainen.workers.dev/?url=';
+// Espoo's booking system (Enkora). Called directly: CORS does not apply in Node.
+const ESPOO_API_BASE = 'https://espoovaraukset.espoo.fi/espoovaraukset/call/';
+const ESPOO_SERVICE_ID = '10'; // "Liikuntatilat" (sports facilities)
+const FREE_PRACTICE_TYPE = 'Vapaaharjoittelu';
+const PLACEHOLDER_TITLE = 'Fake Event'; // filler the server adds for gaps and closed hours
+const TIME_ZONE = 'Europe/Helsinki';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -85,6 +87,38 @@ function getDateString(date = new Date()) {
   return date.toISOString().split('T')[0]; // YYYY-MM-DD
 }
 
+function helsinkiParts(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(date);
+  return Object.fromEntries(
+    parts.filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]),
+  );
+}
+
+function helsinkiDateString(date = new Date()) {
+  const p = helsinkiParts(date);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+// The API returns Helsinki wall-clock times ("2026-12-15 14:30:00") without a zone
+function parseHelsinkiTime(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(value || '');
+  if (!m) return new Date(NaN);
+  const [, y, mo, d, h, mi, s] = m.map(Number);
+  const asUtc = Date.UTC(y, mo - 1, d, h, mi, s || 0);
+  const p = helsinkiParts(new Date(asUtc));
+  const offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - asUtc;
+  return new Date(asUtc - offset);
+}
+
 async function fetchWithRetry(url, retries = 3) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
@@ -92,7 +126,11 @@ async function fetchWithRetry(url, retries = 3) {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      return await response.json();
+      const body = await response.json();
+      if (!Array.isArray(body.result)) {
+        throw new Error(`API error: ${(body.errors || []).join('; ') || 'no result'}`);
+      }
+      return body.result;
     } catch (err) {
       console.warn(`  ⚠️  Attempt ${attempt}/${retries} failed: ${err.message}`);
       if (attempt === retries) {
@@ -108,15 +146,35 @@ async function fetchWithRetry(url, retries = 3) {
 
 // ─── Fetch Reservation Data ─────────────────────────────────────────────────
 
-async function fetchResourceData(resourceId) {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const start = nowSec - FOUR_HOURS_SEC;
-  const end = nowSec + FOUR_HOURS_SEC;
+/**
+ * Fetches today's (Helsinki) reservations for all resources in one request.
+ * Returns a map of resourceId -> [{ start: Date, end: Date, title, type }],
+ * or null if the request failed.
+ */
+async function fetchAllReservations(resourceIds, date) {
+  const content = JSON.stringify([
+    { service_id: ESPOO_SERVICE_ID, resource_id: resourceIds.join(','), date },
+  ]);
+  const params = new URLSearchParams({ input_format: 'json', output_format: 'json', content });
+  const events = await fetchWithRetry(`${ESPOO_API_BASE}asiointi/getreservationevents?${params}`);
+  if (!events) return null;
 
-  const cityUrl = `https://resurssivaraus.espoo.fi/Tailored/prime_product_intranet/espoo/web/Calendar/ReservationData.aspx?resourceid%5B%5D=${resourceId}&start=${start}&end=${end}&_=${start}`;
-  const proxyUrl = `${PROXY_BASE}${encodeURIComponent(cityUrl)}`;
-
-  return fetchWithRetry(proxyUrl);
+  const byResource = Object.fromEntries(resourceIds.map((id) => [id, []]));
+  for (const event of events) {
+    if (event.title === PLACEHOLDER_TITLE || event.reservation_type_name === PLACEHOLDER_TITLE) {
+      continue;
+    }
+    const ids = event.resource_ids?.length ? event.resource_ids : [event.resource_id];
+    for (const id of ids) {
+      byResource[String(id)]?.push({
+        start: parseHelsinkiTime(event.start),
+        end: parseHelsinkiTime(event.end),
+        title: event.title,
+        type: event.reservation_type_name,
+      });
+    }
+  }
+  return byResource;
 }
 
 function analyzeHourlyStatus(reservations) {
@@ -124,30 +182,27 @@ function analyzeHourlyStatus(reservations) {
     return { hours: {}, hasFreeReservation: false };
   }
 
-  const now = new Date();
+  const today = helsinkiDateString();
   const hours = {};
   let hasFreeReservation = false;
 
-  // Check hours 6-22 (typical pool operating hours)
+  // Check hours 6-22 (typical pool operating hours), in Helsinki time
+  // so the buckets match the pools' clock whatever the runner's time zone is
   for (let h = 6; h <= 22; h++) {
-    const hourStart = new Date(now);
-    hourStart.setHours(h, 0, 0, 0);
-    const hourEnd = new Date(now);
-    hourEnd.setHours(h + 1, 0, 0, 0);
+    const hourStart = parseHelsinkiTime(`${today} ${String(h).padStart(2, '0')}:00:00`);
+    const hourEnd = new Date(hourStart.getTime() + 60 * 60 * 1000);
 
-    const isReserved = reservations.some((res) => {
-      const resStart = new Date(res.start);
-      const resEnd = new Date(res.end);
+    const isReserved = reservations.some(
       // Overlapping check
-      return resStart < hourEnd && resEnd > hourStart;
-    });
+      (res) => res.start < hourEnd && res.end > hourStart,
+    );
 
     hours[h] = isReserved;
   }
 
   // Check for free practice
   hasFreeReservation = reservations.some(
-    (res) => res.title && res.title.includes('Vapaaharjoitte')
+    (res) => res.type === FREE_PRACTICE_TYPE || (res.title && res.title.includes('Vapaaharjoitte')),
   );
 
   return { hours, hasFreeReservation };
@@ -175,13 +230,17 @@ async function collectData() {
     halls: {},
   };
 
+  const allResourceIds = swimmingHalls.flatMap((hall) => hall.resources.map((r) => r.id));
+  const helsinkiDate = helsinkiDateString(now);
+  console.log(`📡 Fetching ${allResourceIds.length} resources for ${helsinkiDate}...`);
+  const reservationsByResource = await fetchAllReservations(allResourceIds, helsinkiDate);
+
   for (const hall of swimmingHalls) {
-    console.log(`\n🏛️  Fetching: ${hall.name}`);
+    console.log(`\n🏛️  ${hall.name}`);
     const hallData = { resources: {} };
 
     for (const resource of hall.resources) {
-      console.log(`  📡 Resource ${resource.name} (${resource.id})...`);
-      const reservations = await fetchResourceData(resource.id);
+      const reservations = reservationsByResource?.[resource.id] ?? null;
 
       if (reservations) {
         const analysis = analyzeHourlyStatus(reservations);
@@ -190,7 +249,7 @@ async function collectData() {
           ...analysis,
         };
         console.log(
-          `  ✅ Got ${reservations.length} reservations, free practice: ${analysis.hasFreeReservation}`
+          `  ✅ ${resource.name}: ${reservations.length} reservations, free practice: ${analysis.hasFreeReservation}`,
         );
       } else {
         hallData.resources[resource.id] = {
@@ -199,11 +258,8 @@ async function collectData() {
           hasFreeReservation: false,
           error: true,
         };
-        console.log(`  ❌ Failed to fetch`);
+        console.log(`  ❌ ${resource.name}: failed to fetch`);
       }
-
-      // Small delay between requests to be nice to the API
-      await new Promise((r) => setTimeout(r, 500));
     }
 
     snapshot.halls[hall.id] = hallData;
@@ -287,9 +343,7 @@ function generateSummaries() {
     const summary = buildSummary(relevantFiles, period.name);
     const summaryFile = path.join(SUMMARY_DIR, `${period.name}.json`);
     fs.writeFileSync(summaryFile, JSON.stringify(summary, null, 2));
-    console.log(
-      `📊 Generated ${period.name} summary from ${relevantFiles.length} days`
-    );
+    console.log(`📊 Generated ${period.name} summary from ${relevantFiles.length} days`);
   }
 }
 

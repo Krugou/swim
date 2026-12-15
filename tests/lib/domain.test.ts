@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkIsOpen } from '@/lib/opening-hours';
-import { buildProxyUrl, FOUR_HOURS_IN_SECONDS, getTimeWindow } from '@/lib/reservation-utils';
+import {
+  buildProxyUrl,
+  getDatesInWindow,
+  helsinkiDateString,
+  isPlaceholderEvent,
+  parseHelsinkiTime,
+  toReservationData,
+} from '@/lib/reservation-utils';
 import { slugify } from '@/lib/slugify';
 
 afterEach(() => {
@@ -34,25 +41,59 @@ describe('checkIsOpen', () => {
   });
 });
 
-describe('reservation time windows', () => {
-  it('builds a four-hour window around the current time', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-10-31T12:00:00.000Z'));
-    const now = Math.floor(Date.now() / 1000);
-
-    expect(getTimeWindow()).toEqual({
-      start: now - FOUR_HOURS_IN_SECONDS,
-      end: now + FOUR_HOURS_IN_SECONDS,
-    });
-  });
-
-  it('encodes the city reservation URL for the proxy', () => {
-    const proxyUrl = new URL(buildProxyUrl('24790', { start: 100, end: 200 }));
+describe('Espoo reservation API', () => {
+  it('encodes the events request for the proxy', () => {
+    const proxyUrl = new URL(buildProxyUrl('1443,1428', '2026-12-15'));
     const cityUrl = new URL(proxyUrl.searchParams.get('url') ?? '');
 
     expect(proxyUrl.origin).toBe('https://proxy.aleksi-nokelainen.workers.dev');
-    expect(cityUrl.searchParams.get('resourceid[]')).toBe('24790');
-    expect(cityUrl.searchParams.get('start')).toBe('100');
-    expect(cityUrl.searchParams.get('end')).toBe('200');
+    expect(cityUrl.pathname).toBe('/espoovaraukset/call/asiointi/getreservationevents');
+    expect(cityUrl.searchParams.get('output_format')).toBe('json');
+    expect(JSON.parse(cityUrl.searchParams.get('content') ?? '')).toEqual([
+      { service_id: '10', resource_id: '1443,1428', date: '2026-12-15' },
+    ]);
+  });
+
+  it('reads API times as Helsinki time in winter and summer', () => {
+    expect(parseHelsinkiTime('2026-12-15 14:30:00').toISOString()).toBe('2026-12-15T12:30:00.000Z');
+    expect(parseHelsinkiTime('2026-07-01 08:00:00').toISOString()).toBe('2026-07-01T05:00:00.000Z');
+  });
+
+  it('uses the Helsinki calendar date', () => {
+    expect(helsinkiDateString(new Date('2026-12-15T22:30:00.000Z'))).toBe('2026-12-16');
+  });
+
+  it('covers both days when the window crosses midnight', () => {
+    expect(
+      getDatesInWindow(new Date('2026-12-15T16:00:00.000Z'), new Date('2026-12-16T04:00:00.000Z')),
+    ).toEqual(['2026-12-15', '2026-12-16']);
+    expect(
+      getDatesInWindow(new Date('2026-12-15T06:00:00.000Z'), new Date('2026-12-15T14:00:00.000Z')),
+    ).toEqual(['2026-12-15']);
+  });
+
+  it('maps API events and recognises filler events', () => {
+    const event = {
+      reservation_type_name: 'Vapaaharjoittelu',
+      title: 'ESPOON LIIKUNTA ja URHEILU',
+      resource_id: '1373',
+      resource_name_html:
+        '<div class="event_resources_block"><span class="resource_name">Espoonlahden uimahalli, vapaaharjoittelukuntosali</span></div>',
+      start: '2026-12-15 07:00:00',
+      end: '2026-12-15 20:00:00',
+    };
+
+    expect(toReservationData(event)).toMatchObject({
+      start: '2026-12-15T05:00:00.000Z',
+      end: '2026-12-15T18:00:00.000Z',
+      reservationType: 'Vapaaharjoittelu',
+      organization: 'ESPOON LIIKUNTA ja URHEILU',
+      resourceName: 'vapaaharjoittelukuntosali',
+      timeRange: '07:00 - 20:00',
+    });
+    expect(isPlaceholderEvent(event)).toBe(false);
+    expect(
+      isPlaceholderEvent({ ...event, title: 'Fake Event', reservation_type_name: 'Fake Event' }),
+    ).toBe(true);
   });
 });
