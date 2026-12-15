@@ -1,16 +1,26 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { freePracticeNow } from './espoo-mock';
+import { freePracticeNow, OPEN_HOURS_NOW } from './espoo-mock';
 
-const nowIso = (offsetMin: number) => new Date(Date.now() + offsetMin * 60000).toISOString();
+const nowIso = (offsetMin: number) =>
+  new Date(OPEN_HOURS_NOW.getTime() + offsetMin * 60000).toISOString();
 
-test('carousel view mode shows best options and auto-advances', async ({ page }) => {
+const mockApis = async (page: import('@playwright/test').Page) => {
   await page.route('**/proxy.aleksi-nokelainen.workers.dev/**', (route) =>
     route.fulfill({
-      json: freePracticeNow(),
+      json: freePracticeNow(OPEN_HOURS_NOW),
     }),
   );
   await page.route('**/api.met.no/**', (route) => route.fulfill({ status: 500, body: '' }));
+};
+
+// Closed halls are never best options, so run these during opening hours
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(OPEN_HOURS_NOW);
+});
+
+test('carousel view mode shows best options and auto-advances', async ({ page }) => {
+  await mockApis(page);
 
   await page.goto('/en/best?view=carousel&interval=3');
 
@@ -30,15 +40,6 @@ test('carousel view mode shows best options and auto-advances', async ({ page })
   await expect(page).toHaveURL(/\/en\/best\/?$/);
   await expect(page.getByTestId('best-carousel')).toHaveCount(0);
 });
-
-const mockApis = async (page: import('@playwright/test').Page) => {
-  await page.route('**/proxy.aleksi-nokelainen.workers.dev/**', (route) =>
-    route.fulfill({
-      json: freePracticeNow(),
-    }),
-  );
-  await page.route('**/api.met.no/**', (route) => route.fulfill({ status: 500, body: '' }));
-};
 
 test('carousel works on the landing page and exits back to it', async ({ page }) => {
   await mockApis(page);
