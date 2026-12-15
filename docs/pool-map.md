@@ -202,14 +202,14 @@ The gap between the pools and the teaching pool's exact position along the
 
 ## Leppävaara, from the site owner's sketch
 
-- **Left:** the diving pool (hyppyallas, three parts), with the therapy pool
-  in front of it.
-- **Right:** the teaching pool, with the 25 m pool (8 lanes) in front of it.
-- **Outside, at the front:** the 50 m outdoor pool (maauimala), shown closed
-  outside May–August.
+- **Back row, left to right:** diving pool (hyppyallas, three parts), therapy
+  pool, cold pool (kylmäallas), two whirlpools (poreallas) and teaching pool.
+- **In front of the teaching pool:** the 25 m pool with 8 lanes.
+- **In front of the diving pool:** the 50 m outdoor pool (maauimala), shown
+  closed outside May–August.
 - **Diving boards:** 1 m and 3 m springboards over part C and 3 m and 5 m
-  platforms over part B, on the deck at the end towards the teaching pool.
-  Their exact positions are estimates.
+  platforms over part B, on the deck at the end of the diving pool. Their
+  exact positions are estimates.
 - **Changing rooms:** men's to the right of the 25 m pool, women's behind the
   teaching pool. Each has a steam sauna and two saunas (site owner's
   placement).

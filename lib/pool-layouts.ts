@@ -383,10 +383,10 @@ export const hallLayouts: HallLayout[] = [
   },
   {
     hallName: 'Leppävaaran uimahalli',
-    // Order from the site owner: the diving pool with the therapy pool in
-    // front of it on the left; the teaching pool with the 25 m pool in front
-    // of it on the right; the outdoor pool outside at the front. Gaps are
-    // estimates.
+    // Back row from left to right, from the site owner: diving pool, therapy
+    // pool, cold pool, two whirlpools, teaching pool. The 25 m pool is in
+    // front of the teaching pool and the outdoor pool in front of the diving
+    // pool. Gaps are estimates.
     pools: [
       // Diving pool 15 x 25 m: aqua-jogging strip, platforms, springboards
       partsPool({
@@ -405,12 +405,12 @@ export const hallLayouts: HallLayout[] = [
         ],
       }),
       // Therapy pool 10 x 17 m
-      singlePool('lv-therapy', 'Terapia-allas', 0, 19, 17, 10, '1413'),
+      singlePool('lv-therapy', 'Terapia-allas', 29, 0, 17, 10, '1413'),
       // Teaching pool 8 x 16 m, two parts
       partsPool({
         id: 'lv-teach',
         name: 'Opetusallas',
-        x: 29,
+        x: 65,
         y: 0,
         w: 16,
         h: 8,
@@ -420,12 +420,12 @@ export const hallLayouts: HallLayout[] = [
           { id: '1403', label: '2' },
         ],
       }),
-      // Large pool 25 m, 8 lanes
+      // Large pool 25 m, 8 lanes, in front of the teaching pool
       lanePool({
         id: 'lv-big',
         name: 'Iso allas 25 m',
-        x: 29,
-        y: 12,
+        x: 56,
+        y: 13,
         length: 25,
         poolId: '1388',
         laneIds: range(1405, 8),
@@ -437,7 +437,7 @@ export const hallLayouts: HallLayout[] = [
           id: 'lv-outdoor',
           name: 'Maauimala',
           x: 0,
-          y: 43,
+          y: 21,
           length: 50,
           poolId: '1390',
           laneIds: range(1391, 10),
@@ -446,11 +446,14 @@ export const hallLayouts: HallLayout[] = [
         season: { fromMonth: 5, toMonth: 8 },
       },
     ],
-    // Changing rooms, each with a steam sauna and two saunas: men's right of
-    // the 25 m pool, women's behind the teaching pool (site owner's placement)
     features: [
+      // Between the therapy and teaching pools: a cold pool and two whirlpools
+      { id: 'lv-cold', kind: 'coldPool', label: 'Kylmäallas', x: 49, y: 2, w: 4, h: 3 },
+      // One shared label so the pair's names don't run together
+      { id: 'lv-whirl-1', kind: 'whirlpool', x: 56.5, y: 3.5, r: 1.8 },
+      { id: 'lv-whirl-2', kind: 'whirlpool', label: 'Porealtaat', x: 61, y: 3.5, r: 1.8 },
       // Lifeguard chairs by the 25 m pool and the diving pool
-      { id: 'lv-guard', kind: 'lifeguard', x: 55, y: 13, w: 1, h: 1 },
+      { id: 'lv-guard', kind: 'lifeguard', x: 82.5, y: 13, w: 1, h: 1 },
       { id: 'lv-guard-dive', kind: 'lifeguard', x: 25.7, y: 15.6, w: 1, h: 1 },
       // Diving boards from the deck at the end of the diving pool: 1 m and 3 m
       // springboards over part C, 3 m and 5 m platforms over part B
@@ -458,11 +461,13 @@ export const hallLayouts: HallLayout[] = [
       { id: 'lv-board-3', kind: 'divingBoard', x: 21, y: 13.1, w: 6.5, h: 0.6, elevation: 3 },
       { id: 'lv-platform-3', kind: 'divingBoard', x: 22, y: 5.6, w: 5.5, h: 1.6, elevation: 3 },
       { id: 'lv-platform-5', kind: 'divingBoard', x: 21.5, y: 7.8, w: 6, h: 1.8, elevation: 5 },
+      // Changing rooms, each with a steam sauna and two saunas: men's right of
+      // the 25 m pool, women's behind the teaching pool (site owner's placement)
       {
         id: 'lv-men',
         kind: 'room',
         label: 'Miesten pukuhuone',
-        x: 57,
+        x: 85,
         y: 15,
         w: 10,
         h: 13,
@@ -473,7 +478,7 @@ export const hallLayouts: HallLayout[] = [
         id: 'lv-women',
         kind: 'room',
         label: 'Naisten pukuhuone',
-        x: 33,
+        x: 67,
         y: -9.5,
         w: 14,
         h: 6.5,
@@ -482,8 +487,8 @@ export const hallLayouts: HallLayout[] = [
       },
       // Entrance right of the men's changing room, gym under the 25 m pool
       // (site owner's placement)
-      { id: 'lv-entrance', kind: 'entrance', label: 'Sisäänkäynti', x: 69, y: 18, w: 5, h: 6 },
-      { id: 'lv-gym', kind: 'gym', label: 'Kuntosali', x: 29, y: 35.5, w: 25, h: 5.5 },
+      { id: 'lv-entrance', kind: 'entrance', label: 'Sisäänkäynti', x: 97, y: 18, w: 5, h: 6 },
+      { id: 'lv-gym', kind: 'gym', label: 'Kuntosali', x: 56, y: 36.5, w: 25, h: 5.5 },
     ],
   },
   {
