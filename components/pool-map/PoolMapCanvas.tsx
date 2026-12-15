@@ -23,6 +23,9 @@ const ROPE_COLOR = '#f1f5f9';
 const BRIDGE_COLOR = '#475569';
 const SELECTED_COLOR = '#facc15';
 const WHIRLPOOL_COLOR = '#38bdf8';
+const COLD_POOL_COLOR = '#67e8f9';
+const ROOM_COLOR = '#64748b';
+const ROOM_HEIGHT = 1.4;
 const SLIDE_COLOR = '#dc2626';
 const GLASS_COLOR = '#bae6fd';
 const WINDOW_HEIGHT = 2.6;
@@ -95,7 +98,14 @@ const applyStates = (
   }
 };
 
+const isSmallPool = (feature: HallFeature) =>
+  feature.kind === 'kidsPool' || feature.kind === 'whirlpool' || feature.kind === 'coldPool';
+
 const featureLabelAnchor = (feature: HallFeature) => {
+  if (feature.kind === 'room') {
+    // On top of the block, at its front left corner
+    return new THREE.Vector3(feature.x + 0.3, ROOM_HEIGHT, feature.y + (feature.h ?? 1) - 0.3);
+  }
   const r = feature.r ?? 0;
   return new THREE.Vector3(feature.x - r - RIM_WIDTH, RIM_HEIGHT, feature.y - r - RIM_WIDTH - 0.3);
 };
@@ -244,6 +254,19 @@ export const PoolMapCanvas = ({
         }),
       );
     const waterMaterial = makeWater(WATER_COLOR);
+    const smallPoolWaters = new Map<string, THREE.Material>();
+    const smallPoolWater = (kind: HallFeature['kind']) => {
+      if (kind === 'kidsPool') {
+        return waterMaterial;
+      }
+      const existing = smallPoolWaters.get(kind);
+      if (existing) {
+        return existing;
+      }
+      const material = makeWater(kind === 'coldPool' ? COLD_POOL_COLOR : WHIRLPOOL_COLOR);
+      smallPoolWaters.set(kind, material);
+      return material;
+    };
     const rimMaterials = new Map<string, THREE.Material>();
     const rimFor = (color?: string) => {
       if (!color) {
@@ -344,16 +367,13 @@ export const PoolMapCanvas = ({
 
     // Non-bookable features: round pools, the slide and the window wall
     for (const feature of layout.features ?? []) {
-      if (
-        (feature.kind === 'kidsPool' || feature.kind === 'whirlpool') &&
-        feature.r === undefined
-      ) {
+      if (isSmallPool(feature) && feature.r === undefined) {
         // Rectangular small pool (e.g. a wading pool): water with a low rim
         const w = feature.w ?? 1;
         const d = feature.h ?? 1;
         const water = new THREE.Mesh(
           track(new THREE.PlaneGeometry(w, d)),
-          feature.kind === 'whirlpool' ? makeWater(WHIRLPOOL_COLOR) : waterMaterial,
+          smallPoolWater(feature.kind),
         );
         water.rotation.x = -Math.PI / 2;
         water.position.set(feature.x + w / 2, WATER_Y, feature.y + d / 2);
@@ -371,11 +391,11 @@ export const PoolMapCanvas = ({
           track(rim.geometry);
           scene.add(rim);
         }
-      } else if (feature.kind === 'kidsPool' || feature.kind === 'whirlpool') {
+      } else if (isSmallPool(feature)) {
         const r = feature.r ?? 1;
         const water = new THREE.Mesh(
           track(new THREE.CircleGeometry(r, 48)),
-          feature.kind === 'whirlpool' ? makeWater(WHIRLPOOL_COLOR) : waterMaterial,
+          smallPoolWater(feature.kind),
         );
         water.rotation.x = -Math.PI / 2;
         water.position.set(feature.x, WATER_Y, feature.y);
@@ -404,6 +424,16 @@ export const PoolMapCanvas = ({
           track(part.geometry);
           scene.add(part);
         }
+      } else if (feature.kind === 'room') {
+        // Changing rooms, showers etc.: a low block with the label on top
+        const w = feature.w ?? 1;
+        const d = feature.h ?? 1;
+        const room = box(w, ROOM_HEIGHT, d, rimFor(feature.rimColor ?? ROOM_COLOR));
+        room.position.set(feature.x + w / 2, ROOM_HEIGHT / 2, feature.y + d / 2);
+        room.castShadow = is3d;
+        room.receiveShadow = true;
+        track(room.geometry);
+        scene.add(room);
       } else if (feature.kind === 'windows') {
         const w = feature.w ?? 1;
         const d = feature.h ?? 0.3;

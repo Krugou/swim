@@ -50,7 +50,7 @@ export interface PoolArea {
  */
 export interface HallFeature {
   id: string;
-  kind: 'whirlpool' | 'kidsPool' | 'slide' | 'windows';
+  kind: 'whirlpool' | 'kidsPool' | 'coldPool' | 'slide' | 'windows' | 'room';
   label?: string;
   x: number;
   y: number;
@@ -313,7 +313,30 @@ export const hallLayouts: HallLayout[] = [
       // Multi-purpose pool 15 x 10 m under the café (booked as terapia-allas)
       singlePool('mk-therapy', 'Monitoimiallas (terapia)', 54, 19, 15, 10, '1443'),
     ],
-    features: [{ id: 'mk-wading', kind: 'kidsPool', label: 'Kahluuallas', x: 0, y: 2, w: 6, h: 8 }],
+    features: [
+      { id: 'mk-wading', kind: 'kidsPool', label: 'Kahluuallas', x: 0, y: 2, w: 6, h: 8 },
+      // Cold pool just behind the multi-purpose pool (placement from the site owner)
+      { id: 'mk-cold', kind: 'coldPool', label: 'Kylmäallas', x: 59.5, y: 12, w: 4, h: 3 },
+      // Changing rooms and showers along the back wall (marked W and M)
+      {
+        id: 'mk-women',
+        kind: 'room',
+        label: 'Naisten pukuhuone',
+        x: 30,
+        y: -7,
+        w: 14,
+        h: 5,
+      },
+      {
+        id: 'mk-men',
+        kind: 'room',
+        label: 'Miesten pukuhuone',
+        x: 50,
+        y: -7,
+        w: 14,
+        h: 5,
+      },
+    ],
   },
   {
     hallName: 'Leppävaaran uimahalli',

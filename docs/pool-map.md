@@ -28,7 +28,7 @@ document explains how they are built so they can be redesigned later.
 
 ```
 HallLayout            one per hall, matched by hallName (must equal swimmingHallName)
-├─ features?          non-bookable things: whirlpool, kidsPool, slide, windows
+├─ features?          non-bookable things: whirlpool, kidsPool, coldPool, slide, windows, room
 └─ PoolArea           one pool: a rectangle in metres
    ├─ resourceId      the "koko allas" (whole pool) resource
    ├─ dividers?       strips drawn across the pool (the 50 m bridge)
@@ -100,8 +100,10 @@ recognise the hall:
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                         |
 | `whirlpool` | circle                                                              | lighter blue water with a white rim                                                       |
+| `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                |
 | `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                  |
 | `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools |
+| `room`      | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top                          |
 
 Features count towards the map's bounds. Tests check that pools and features
 don't overlap (windows excepted).
@@ -151,6 +153,13 @@ published by HS when the hall opened in 2022.
   the map labels it "Monitoimiallas (terapia)".
 
 The gaps between pools and the wading pool's size are estimates.
+
+### Matinkylä deck features (from the site owner)
+
+- **Kylmäallas** (cold pool): a small pool just behind the multi-purpose pool.
+- **Naisten / Miesten pukuhuone**: the women's and men's changing rooms
+  and showers, along the back wall behind the teaching pool. They are drawn
+  as low `room` blocks.
 
 ## Espoonlahti, from photos
 
