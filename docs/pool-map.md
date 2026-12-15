@@ -138,6 +138,8 @@ The arrangement comes from four photos of the hall:
 5. **Two round whirlpools** sit in the gap between the teaching pool and the
    start of the lanes, one by the windows and one below it (the site owner's
    correction).
+6. **Changing rooms** sit in front of the big pool: men's on the left and
+   women's on the right (site owner's placement).
 
 Widths, gaps and the exact positions of the round pools are estimates. Check
 them on site or against a floor plan when redesigning.

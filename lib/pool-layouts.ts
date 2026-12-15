@@ -525,6 +525,10 @@ export const hallLayouts: HallLayout[] = [
       // Two whirlpools in the gap between the teaching pool and the lanes
       { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 2.4, r: 1.8 },
       { id: 'ke-whirl-2', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 8.4, r: 1.8 },
+      // Changing rooms under the big pool: men's on the left, women's on the right
+      // (placement from the site owner)
+      { id: 'ke-men', kind: 'room', label: 'Miesten pukuhuone', x: 18, y: 19, w: 11.5, h: 6 },
+      { id: 'ke-women', kind: 'room', label: 'Naisten pukuhuone', x: 31.5, y: 19, w: 11.5, h: 6 },
     ],
   },
 ];
