@@ -278,6 +278,26 @@ These constants live in `PoolMapCanvas.tsx`:
 - With `prefers-reduced-motion`, the water stops moving, the camera stops
   swaying and blocks don't animate; frames render only when something changes.
 
+## 2D plan (SVG) and phones
+
+The dialog's **2D** view is `components/pool-map/PoolMapSvg.tsx`: a flat SVG
+floor plan drawn from the same layout data. Every label is SVG text inside the
+drawing, so labels scale with the map and are kept inside its edges. (In the
+WebGL canvas, labels are HTML on top of the canvas and spilled over on small
+screens.) The plan is crisp at any zoom, and on phones it is lighter than WebGL.
+
+- **Phones** (`max-width: 639px`): the dialog opens in 2D. Halls wider than
+  they are tall turn a quarter turn (`rotate`): the back wall is on the right
+  and text stays upright. Names are drawn 1.6 × bigger (`textScale`). The
+  3D view is still one tap away.
+- **Tapping** a lane or pool part selects it, as in 3D. Reserved lanes show
+  when they free up.
+- Rooms show their saunas (wooden brown, steam saunas light grey). Gyms,
+  entrances, the café, diving boards, lifeguard chairs, round pools and the
+  swirl pool's channel are drawn as simple flat shapes.
+
+The canvas still supports `view="2d"`, but the dialog no longer uses it.
+
 ## Kiosk mode
 
 - **Start**: the header button (it also asks for full screen), or after

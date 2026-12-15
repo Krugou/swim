@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { AlertCircle, ExternalLink, LayoutGrid, Loader2 } from 'lucide-react';
@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { checkIsOpen } from '@/lib/opening-hours';
 import { useHallBookings } from '@/lib/hooks/use-hall-bookings';
-import { getHallLayout, type HallLayout } from '@/lib/pool-layouts';
+import { getHallLayout, getLayoutBounds, type HallLayout } from '@/lib/pool-layouts';
+import { PoolMapSvg } from '@/components/pool-map/PoolMapSvg';
 import { computeCellStates, type CellStatus } from '@/lib/pool-status';
 import type { PoolMapView } from '@/components/pool-map/PoolMapCanvas';
 import { reservationUrl } from '@/lib/swimming-halls-data';
@@ -21,6 +22,22 @@ const PoolMapCanvas = dynamic(() => import('@/components/pool-map/PoolMapCanvas'
   ssr: false,
   loading: () => <Skeleton className="aspect-[2/1] w-full rounded-xl" />,
 });
+
+/** Phones get the flat SVG plan by default: sharper text and lighter than WebGL. */
+const NARROW_QUERY = '(max-width: 639px)';
+
+const useIsNarrow = () => {
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia(NARROW_QUERY);
+    const update = () => setNarrow(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return narrow;
+};
 
 const STEP_MINUTES = 15;
 const LAST_HOUR = 23;
@@ -52,7 +69,13 @@ const PoolMapContent = ({ layout, opening }: PoolMapContentProps) => {
   const [now] = useState(() => new Date());
   const [stopIndex, setStopIndex] = useState(0);
   const [selectedCellId, setSelectedCellId] = useState<string | null>(null);
-  const [view, setView] = useState<PoolMapView>('3d');
+  const narrow = useIsNarrow();
+  const [view, setView] = useState<PoolMapView>(() =>
+    typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches ? '2d' : '3d',
+  );
+  const bounds = useMemo(() => getLayoutBounds(layout), [layout]);
+  // On a phone, turn wide halls a quarter turn so they fill the screen
+  const rotate = narrow && bounds.width > bounds.height;
   const { bookings, isLoading, error } = useHallBookings(layout, now);
 
   const stops = useMemo(() => getTimeStops(now), [now]);
@@ -123,17 +146,10 @@ const PoolMapContent = ({ layout, opening }: PoolMapContentProps) => {
         <p className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">{t('hallClosed')}</p>
       ) : null}
 
-      {/* Map */}
-      <div className="relative">
-        <PoolMapCanvas
-          layout={layout}
-          states={states}
-          view={view}
-          selectedCellId={selectedCellId}
-          onSelect={setSelectedCellId}
-        />
+      {/* View switch */}
+      <div className="flex justify-end">
         <div
-          className="absolute right-2 top-2 flex overflow-hidden rounded-lg border border-white/20 bg-slate-900/80 text-xs font-bold text-white"
+          className="flex overflow-hidden rounded-lg border border-border bg-slate-900/80 text-xs font-bold text-white"
           role="group"
           aria-label={t('viewMode')}
         >
@@ -152,6 +168,29 @@ const PoolMapContent = ({ layout, opening }: PoolMapContentProps) => {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Map */}
+      <div className="relative">
+        {view === '2d' ? (
+          <PoolMapSvg
+            layout={layout}
+            states={states}
+            selectedCellId={selectedCellId}
+            onSelect={setSelectedCellId}
+            rotate={rotate}
+            textScale={narrow ? 1.6 : 1}
+            className={rotate ? 'max-h-[75vh]' : ''}
+          />
+        ) : (
+          <PoolMapCanvas
+            layout={layout}
+            states={states}
+            view="3d"
+            selectedCellId={selectedCellId}
+            onSelect={setSelectedCellId}
+          />
+        )}
         {isLoading ? (
           <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/60">
             <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label={t('loading')} />
