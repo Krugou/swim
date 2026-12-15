@@ -337,7 +337,34 @@ export const PoolMapCanvas = ({
 
     // Non-bookable features: round pools, the slide and the window wall
     for (const feature of layout.features ?? []) {
-      if (feature.kind === 'kidsPool' || feature.kind === 'whirlpool') {
+      if (
+        (feature.kind === 'kidsPool' || feature.kind === 'whirlpool') &&
+        feature.r === undefined
+      ) {
+        // Rectangular small pool (e.g. a wading pool): water with a low rim
+        const w = feature.w ?? 1;
+        const d = feature.h ?? 1;
+        const water = new THREE.Mesh(
+          track(new THREE.PlaneGeometry(w, d)),
+          feature.kind === 'whirlpool' ? makeWater(WHIRLPOOL_COLOR) : waterMaterial,
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(feature.x + w / 2, WATER_Y, feature.y + d / 2);
+        scene.add(water);
+        const edges: [number, number, number, number][] = [
+          [feature.x - RIM_WIDTH, feature.y - RIM_WIDTH, w + RIM_WIDTH * 2, RIM_WIDTH],
+          [feature.x - RIM_WIDTH, feature.y + d, w + RIM_WIDTH * 2, RIM_WIDTH],
+          [feature.x - RIM_WIDTH, feature.y, RIM_WIDTH, d],
+          [feature.x + w, feature.y, RIM_WIDTH, d],
+        ];
+        for (const [x, z, ew, ed] of edges) {
+          const rim = box(ew, RIM_HEIGHT * 0.6, ed, rimFor(feature.rimColor));
+          rim.position.set(x + ew / 2, RIM_HEIGHT * 0.3, z + ed / 2);
+          rim.castShadow = is3d;
+          track(rim.geometry);
+          scene.add(rim);
+        }
+      } else if (feature.kind === 'kidsPool' || feature.kind === 'whirlpool') {
         const r = feature.r ?? 1;
         const water = new THREE.Mesh(
           track(new THREE.CircleGeometry(r, 48)),

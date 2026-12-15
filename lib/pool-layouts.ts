@@ -271,13 +271,35 @@ const range = (from: number, count: number): string[] =>
 export const hallLayouts: HallLayout[] = [
   {
     hallName: 'Matinkylän uimahalli',
+    // From the architects' cut-away drawing (Lehto Peltonen Valkama, via HS):
+    // - The 8-lane 50 m pool fills the front; a raisable platform splits it
+    //   into two 25 m pools (booked as the 25 m and 23 m sections).
+    // - Behind it, towards the left end, are the teaching pool and the small
+    //   wading pool (kahluuallas) in the corner.
+    // - The multi-purpose pool (monitoimiallas = the bookable terapia-allas)
+    //   lies under the café at the right end, by the main entrance.
+    // Sizes from espoo.fi; positions and gaps are estimates.
     pools: [
+      // Teaching pool 14 x 10 m, two parts
+      partsPool({
+        id: 'mk-teach',
+        name: 'Opetusallas',
+        x: 13,
+        y: 0,
+        w: 14,
+        h: 10,
+        poolId: '1439',
+        parts: [
+          { id: '1440', label: '1' },
+          { id: '1441', label: '2' },
+        ],
+      }),
       // 50 m, 8 lanes, two-part bridge. 23 m lanes A–D lie on lanes 1–4.
       bridgePool({
         id: 'mk-50',
         name: '50 m allas',
         x: 0,
-        y: 0,
+        y: 14,
         poolId: '1428',
         laneIds: range(1429, 8),
         short25: { id: '1419', laneIds: range(1420, 8) },
@@ -287,23 +309,10 @@ export const hallLayouts: HallLayout[] = [
           letters: ['A', 'B', 'C', 'D'],
         },
       }),
-      // Teaching pool 14 x 10 m, two parts
-      partsPool({
-        id: 'mk-teach',
-        name: 'Opetusallas',
-        x: 0,
-        y: 24,
-        w: 14,
-        h: 10,
-        poolId: '1439',
-        parts: [
-          { id: '1440', label: '1' },
-          { id: '1441', label: '2' },
-        ],
-      }),
-      // Multi-purpose and rehabilitation pool 15 x 10 m
-      singlePool('mk-therapy', 'Terapia-allas', 17, 24, 15, 10, '1443'),
+      // Multi-purpose pool 15 x 10 m under the café (booked as terapia-allas)
+      singlePool('mk-therapy', 'Monitoimiallas (terapia)', 54, 19, 15, 10, '1443'),
     ],
+    features: [{ id: 'mk-wading', kind: 'kidsPool', label: 'Kahluuallas', x: 0, y: 2, w: 6, h: 8 }],
   },
   {
     hallName: 'Leppävaaran uimahalli',

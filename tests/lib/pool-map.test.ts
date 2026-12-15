@@ -101,7 +101,9 @@ describe('computeCellStates', () => {
       true,
     );
 
-    const laneCells = matinkyla.pools[0]!.cells.map((c) => states[c.id]?.status);
+    const laneCells = matinkyla.pools
+      .find((p) => p.id === 'mk-50')!
+      .cells.map((c) => states[c.id]?.status);
     expect(new Set(laneCells)).toEqual(new Set(['reserved']));
     expect(states['mk-therapy-all']?.status).toBe('free');
   });
@@ -173,7 +175,7 @@ describe('summarizePool', () => {
   });
 
   it('counts everything closed when the hall is closed', () => {
-    const pool = matinkyla.pools[0]!;
+    const pool = matinkyla.pools.find((p) => p.id === 'mk-50')!;
     const summary = summarizePool(pool, computeCellStates(matinkyla, [], at, false));
 
     expect(summary).toMatchObject({ free: 0, reserved: 0, closed: pool.cells.length });
