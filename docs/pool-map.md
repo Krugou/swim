@@ -96,15 +96,18 @@ pool) returns just one of several parallel lane bookings.
 `features` are drawn but can't be booked or clicked. They help people
 recognise the hall:
 
-| Kind        | Shape                                                               | Drawn as                                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kidsPool`  | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                                                                                                                                                                                     |
-| `whirlpool` | circle                                                              | lighter blue water with a white rim                                                                                                                                                                                                                   |
-| `swirlPool` | circle                                                              | pool water with white foam arcs turning round the centre                                                                                                                                                                                              |
-| `coldPool`  | circle or rectangle                                                 | pale cyan water with a rim                                                                                                                                                                                                                            |
-| `slide`     | rectangle                                                           | red tower and a chute sloping towards +y                                                                                                                                                                                                              |
-| `windows`   | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools                                                                                                                                                             |
-| `room`      | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top and small wooden saunas (`saunas`, default 1) and tiled steam saunas (`steamSaunas`) with rising steam at the back of the roof, and a row of showers with falling drops at the front |
+| Kind          | Shape                                                               | Drawn as                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kidsPool`    | circle (`x`, `y` centre and `r`), or rectangle (`x`, `y`, `w`, `h`) | water with a low rim (`rimColor`)                                                                                                                                                                                                                     |
+| `whirlpool`   | circle                                                              | lighter blue water with a white rim                                                                                                                                                                                                                   |
+| `swirlPool`   | circle                                                              | pool water with white foam arcs turning round the centre                                                                                                                                                                                              |
+| `coldPool`    | circle or rectangle                                                 | pale cyan water with a rim                                                                                                                                                                                                                            |
+| `slide`       | rectangle                                                           | red tower and a chute sloping towards +y                                                                                                                                                                                                              |
+| `windows`     | thin rectangle                                                      | a glass wall with frames every 3 m; put it at the back (top) so it doesn't hide the pools                                                                                                                                                             |
+| `room`        | rectangle                                                           | a low grey block (changing rooms, showers) with the label on top and small wooden saunas (`saunas`, default 1) and tiled steam saunas (`steamSaunas`) with rising steam at the back of the roof, and a row of showers with falling drops at the front |
+| `lifeguard`   | 1 × 1 m rectangle                                                   | a tall white chair; in kiosk mode a lifeguard sits on it, looking around                                                                                                                                                                              |
+| `divingBoard` | rectangle from the tip over the water to the deck                   | a blue board (or a thicker platform when `h` > 1 m) at `elevation` metres on a grey tower; may overlap its pool                                                                                                                                       |
+| `cafe`        | rectangle                                                           | a wooden floor with a counter and round tables                                                                                                                                                                                                        |
 
 Features count towards the map's bounds. Tests check that pools and features
 don't overlap (windows excepted).
@@ -169,6 +172,8 @@ The gaps between pools and the wading pool's size are estimates.
 ### Matinkylä deck features (from the site owner)
 
 - **Kylmäallas** (cold pool): a small pool just behind the multi-purpose pool.
+- **Kahvio**: the café is upstairs above the multi-purpose pool; the map draws
+  it beside the pool, labelled "yläkerta" (upstairs).
 - **Naisten / Miesten pukuhuone**: the women's and men's changing rooms
   and showers, each with two saunas, along the back wall behind the teaching pool. They are drawn
   as low `room` blocks.
@@ -200,6 +205,9 @@ The gap between the pools and the teaching pool's exact position along the
 - **Right:** the teaching pool, with the 25 m pool (8 lanes) in front of it.
 - **Outside, at the front:** the 50 m outdoor pool (maauimala), shown closed
   outside May–August.
+- **Diving boards:** 1 m and 3 m springboards over part C and 3 m and 5 m
+  platforms over part B, on the deck at the end towards the teaching pool.
+  Their exact positions are estimates.
 - **Changing rooms:** men's to the right of the 25 m pool, women's behind the
   teaching pool. Each has a steam sauna and two saunas (site owner's
   placement).
@@ -278,6 +286,21 @@ These constants live in `PoolMapCanvas.tsx`:
     it's reserved or closed, and people walking beside pools where nothing is
     in the way. They are hidden when the whole hall is closed and drawn
     1.8 × life size so they show at map scale.
+- **Map details**: reserved lanes show when they free up ("→ 18:30", also in
+  the dialog). The kiosk passes extra props to the canvas:
+  - `swimmersPerLane` (1–3) from the hall's typical busyness for the hour
+    (`lib/crowd.ts`, read from `public/data/summary/monthly.json`, which the
+    hourly data job writes), so busy halls show more swimmers and walkers;
+  - `night` after dark in Espoo (`lib/daylight.ts`, a month-by-month
+    sunrise/sunset table) or while the hall is closed: a moonlit scene with
+    glowing pools;
+  - `weather`: snow or rain from the met.no forecast falling on outdoor
+    pools (only fetched for halls that have one).
+- **Opening hours**: a bar shows today's opening hours and when the hall
+  closes. While it is closed the map dims and the panel says when it next
+  opens (`getHallDay` in `lib/opening-hours.ts`).
+- **QR code**: the footer has a QR code for the site in the current language
+  (`KioskQrCode`, made with `uqr`).
 - **Exit**: any key, click, touch, scroll or a mouse move over 24 px. Leaving
   full screen also exits. Input in the first 1.5 s is ignored, so the click
   that started kiosk mode doesn't end it.

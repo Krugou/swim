@@ -490,6 +490,35 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     }
   }
 
+  // ---- Lifeguards on their chairs, looking around -------------------------
+  const guardBody = track(new THREE.CapsuleGeometry(0.2, 0.3, 4, 8));
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'lifeguard') {
+      continue;
+    }
+    const figure = new THREE.Group();
+    const torso = new THREE.Mesh(guardBody, material('#dc2626'));
+    torso.position.y = 0.35;
+    const head = new THREE.Mesh(walkerHeadGeometry, material(pick(SKIN_COLORS, random)));
+    head.position.y = 0.75;
+    const legs = new THREE.Mesh(legGeometry, material('#facc15'));
+    legs.rotation.x = Math.PI / 2;
+    legs.position.set(0, 0.05, 0.3);
+    figure.add(torso, head, legs);
+    figure.scale.setScalar(FIGURE_SCALE * 0.75);
+    shadowed(figure);
+    figure.position.set(feature.x + (feature.w ?? 1) / 2, 1.65, feature.y + (feature.h ?? 1) / 2);
+    scene.add(figure);
+    const look = random() * Math.PI * 2;
+    walkers.push({
+      slot: -1,
+      object: figure,
+      update: (elapsed) => {
+        figure.rotation.y = Math.sin(elapsed * 0.4 + look) * 0.9;
+      },
+    });
+  }
+
   return {
     update: (elapsed, states, perLane = 1) => {
       updateSteam(elapsed);

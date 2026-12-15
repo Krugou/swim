@@ -30,6 +30,11 @@ const ROOM_COLOR = '#64748b';
 const ROOM_HEIGHT = 1.4;
 const SLIDE_COLOR = '#dc2626';
 const GLASS_COLOR = '#bae6fd';
+const CHAIR_COLOR = '#f8fafc';
+const BOARD_COLOR = '#38bdf8';
+const TOWER_COLOR = '#94a3b8';
+const CAFE_FLOOR_COLOR = '#b07a4f';
+const TABLE_COLOR = '#f8fafc';
 const WINDOW_HEIGHT = 2.6;
 
 const WATER_Y = 0.02;
@@ -507,6 +512,76 @@ export const PoolMapCanvas = ({
         room.receiveShadow = true;
         track(room.geometry);
         scene.add(room);
+      } else if (feature.kind === 'lifeguard') {
+        // A tall white chair; the lifeguard on it is drawn with the people
+        const w = feature.w ?? 1;
+        const d = feature.h ?? 1;
+        const chair = rimFor(CHAIR_COLOR);
+        const parts: [number, number, number, number, number, number][] = [
+          // w, h, d, x, y, z (centre)
+          [0.12, 1.6, 0.12, 0.1, 0.8, 0.1],
+          [0.12, 1.6, 0.12, w - 0.1, 0.8, 0.1],
+          [0.12, 1.6, 0.12, 0.1, 0.8, d - 0.1],
+          [0.12, 1.6, 0.12, w - 0.1, 0.8, d - 0.1],
+          [w, 0.1, d, w / 2, 1.6, d / 2],
+          [w, 0.7, 0.1, w / 2, 1.95, 0.05],
+          [w, 0.06, 0.06, w / 2, 0.7, d - 0.1],
+        ];
+        for (const [pw, ph, pd, px, py, pz] of parts) {
+          const part = box(pw, ph, pd, chair);
+          part.position.set(feature.x + px, py, feature.y + pz);
+          part.castShadow = is3d;
+          track(part.geometry);
+          scene.add(part);
+        }
+      } else if (feature.kind === 'divingBoard') {
+        // Board or platform over the water, on a tower standing on the deck
+        const w = feature.w ?? 4;
+        const d = feature.h ?? 0.6;
+        const height = (feature.elevation ?? 1) + RIM_HEIGHT;
+        const platform = d > 1;
+        const towerW = Math.min(1.8, w * 0.3);
+        const tower = box(towerW, height, d + 0.2, rimFor(TOWER_COLOR));
+        tower.position.set(feature.x + w - towerW / 2, height / 2, feature.y + d / 2);
+        const board = box(w, platform ? 0.25 : 0.12, d, rimFor(BOARD_COLOR));
+        board.position.set(
+          feature.x + w / 2,
+          height + (platform ? 0.125 : 0.06),
+          feature.y + d / 2,
+        );
+        for (const part of [tower, board]) {
+          part.castShadow = is3d;
+          part.receiveShadow = true;
+          track(part.geometry);
+          scene.add(part);
+        }
+      } else if (feature.kind === 'cafe') {
+        // Wooden floor with a counter and a few round tables
+        const w = feature.w ?? 4;
+        const d = feature.h ?? 3;
+        const floor = box(w, 0.08, d, rimFor(CAFE_FLOOR_COLOR));
+        floor.position.set(feature.x + w / 2, 0.04, feature.y + d / 2);
+        floor.receiveShadow = true;
+        track(floor.geometry);
+        scene.add(floor);
+        const counter = box(Math.min(5, w * 0.4), 1, 0.7, rimFor(TOWER_COLOR));
+        counter.position.set(feature.x + w - Math.min(5, w * 0.4) / 2 - 0.4, 0.5, feature.y + 0.6);
+        counter.castShadow = is3d;
+        track(counter.geometry);
+        scene.add(counter);
+        const tableGeometry = track(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 16));
+        const legGeometry = track(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 6));
+        const tables = Math.max(1, Math.floor((w - 1) / 2.4));
+        for (let t = 0; t < tables; t += 1) {
+          const tx = feature.x + 1 + t * 2.4;
+          const tz = feature.y + d - 1.1;
+          const top = new THREE.Mesh(tableGeometry, rimFor(TABLE_COLOR));
+          top.position.set(tx, 0.8, tz);
+          const leg = new THREE.Mesh(legGeometry, rimFor(TOWER_COLOR));
+          leg.position.set(tx, 0.4, tz);
+          top.castShadow = is3d;
+          scene.add(top, leg);
+        }
       } else if (feature.kind === 'windows') {
         const w = feature.w ?? 1;
         const d = feature.h ?? 0.3;

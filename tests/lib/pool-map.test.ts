@@ -51,7 +51,8 @@ describe('pool layouts', () => {
       const rects = [
         ...layout.pools.map((p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h })),
         ...(layout.features ?? [])
-          .filter((f) => f.kind !== 'windows')
+          // Windows run along the wall and diving boards hang over the water
+          .filter((f) => f.kind !== 'windows' && f.kind !== 'divingBoard')
           .map((f) => ({ id: f.id, ...getFeatureRect(f) })),
       ];
       for (const [i, a] of rects.entries()) {

@@ -50,7 +50,17 @@ export interface PoolArea {
  */
 export interface HallFeature {
   id: string;
-  kind: 'whirlpool' | 'swirlPool' | 'kidsPool' | 'coldPool' | 'slide' | 'windows' | 'room';
+  kind:
+    | 'whirlpool'
+    | 'swirlPool'
+    | 'kidsPool'
+    | 'coldPool'
+    | 'slide'
+    | 'windows'
+    | 'room'
+    | 'lifeguard'
+    | 'divingBoard'
+    | 'cafe';
   label?: string;
   x: number;
   y: number;
@@ -62,6 +72,8 @@ export interface HallFeature {
   saunas?: number;
   /** Rooms: how many steam saunas (höyrysauna) to draw next to them. */
   steamSaunas?: number;
+  /** Diving boards: height above the water in metres (the board runs from x to x + w). */
+  elevation?: number;
   /** Round pools: a water channel to the right, joining the pool that starts at this x. */
   joinX?: number;
   /** Rooms: put the label on the deck in front instead of on the roof. */
@@ -331,6 +343,10 @@ export const hallLayouts: HallLayout[] = [
     ],
     features: [
       { id: 'mk-wading', kind: 'kidsPool', label: 'Kahluuallas', x: 0, y: 2, w: 6, h: 8 },
+      // Lifeguard chair at the end of the 50 m pool
+      { id: 'mk-guard', kind: 'lifeguard', x: 53, y: 15, w: 1, h: 1 },
+      // The café is upstairs above the multi-purpose pool; drawn beside it
+      { id: 'mk-cafe', kind: 'cafe', label: 'Kahvio (yläkerta)', x: 54, y: 31.5, w: 15, h: 4.5 },
       // Cold pool just behind the multi-purpose pool (placement from the site owner)
       { id: 'mk-cold', kind: 'coldPool', label: 'Kylmäallas', x: 59.5, y: 12, w: 4, h: 3 },
       // Changing rooms and showers along the back wall (marked W and M), each
@@ -427,6 +443,15 @@ export const hallLayouts: HallLayout[] = [
     // Changing rooms, each with a steam sauna and two saunas: men's right of
     // the 25 m pool, women's behind the teaching pool (site owner's placement)
     features: [
+      // Lifeguard chairs by the 25 m pool and the diving pool
+      { id: 'lv-guard', kind: 'lifeguard', x: 55, y: 13, w: 1, h: 1 },
+      { id: 'lv-guard-dive', kind: 'lifeguard', x: 25.7, y: 15.6, w: 1, h: 1 },
+      // Diving boards from the deck at the end of the diving pool: 1 m and 3 m
+      // springboards over part C, 3 m and 5 m platforms over part B
+      { id: 'lv-board-1', kind: 'divingBoard', x: 21.5, y: 10.9, w: 6, h: 0.6, elevation: 1 },
+      { id: 'lv-board-3', kind: 'divingBoard', x: 21, y: 13.1, w: 6.5, h: 0.6, elevation: 3 },
+      { id: 'lv-platform-3', kind: 'divingBoard', x: 22, y: 5.6, w: 5.5, h: 1.6, elevation: 3 },
+      { id: 'lv-platform-5', kind: 'divingBoard', x: 21.5, y: 7.8, w: 6, h: 1.8, elevation: 5 },
       {
         id: 'lv-men',
         kind: 'room',
@@ -498,6 +523,8 @@ export const hallLayouts: HallLayout[] = [
     // Changing rooms and showers left of the 50 m pool: men's at the top,
     // women's below (placement from the site owner)
     features: [
+      // Lifeguard chair at the end of the 50 m pool
+      { id: 'el-guard', kind: 'lifeguard', x: 53, y: 20, w: 1, h: 1 },
       { id: 'el-men', kind: 'room', label: 'Miesten pukuhuone', x: -15, y: 14, w: 9, h: 9 },
       { id: 'el-women', kind: 'room', label: 'Naisten pukuhuone', x: -15, y: 25, w: 9, h: 9 },
     ],
@@ -565,6 +592,8 @@ export const hallLayouts: HallLayout[] = [
       // by the windows and a larger round swirl pool next to the lanes
       // (site owner's sketch)
       { id: 'ke-whirl', kind: 'whirlpool', label: 'Poreallas', x: 11.3, y: 2.4, r: 1.8 },
+      // Lifeguard chair behind the middle of the big pool
+      { id: 'ke-guard', kind: 'lifeguard', x: 30, y: 3.3, w: 1, h: 1 },
       // Joined to the big pool by a short channel (site owner)
       {
         id: 'ke-swirl',
