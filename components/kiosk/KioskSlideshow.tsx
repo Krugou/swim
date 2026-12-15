@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Loader2, X } from 'lucide-react';
 import { PoolMapCanvas } from '@/components/pool-map/PoolMapCanvas';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
+import { crowdLevel, swimmersPerLane } from '@/lib/crowd';
+import { useCrowdSummary } from '@/lib/hooks/use-crowd-summary';
 import { useHallsBookings } from '@/lib/hooks/use-hall-bookings';
 import { KIOSK_SLIDE_MS, nextSlide, watchActivity } from '@/lib/kiosk';
 import { checkIsOpen } from '@/lib/opening-hours';
@@ -78,6 +80,7 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
   const [now, setNow] = useState(() => new Date());
   const [index, setIndex] = useState(0);
   const halls = useHallsBookings(hallLayouts, now);
+  const crowd = useCrowdSummary();
   const count = halls.length;
   const current = halls[index % count];
 
@@ -187,6 +190,9 @@ export const KioskSlideshow = ({ onExit }: KioskSlideshowProps) => {
               fill
               largeLabels
               people
+              swimmersPerLane={swimmersPerLane(
+                crowdLevel(crowd.data, current.layout.hallName, now),
+              )}
               className="bg-transparent"
             />
             {current.isLoading ? (

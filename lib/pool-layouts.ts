@@ -62,6 +62,8 @@ export interface HallFeature {
   saunas?: number;
   /** Rooms: how many steam saunas (höyrysauna) to draw next to them. */
   steamSaunas?: number;
+  /** Rooms: put the label on the deck in front instead of on the roof. */
+  labelBelow?: boolean;
 }
 
 export interface HallLayout {
@@ -340,6 +342,7 @@ export const hallLayouts: HallLayout[] = [
         w: 14,
         h: 5,
         saunas: 2,
+        labelBelow: true,
       },
       {
         id: 'mk-men',
@@ -350,6 +353,7 @@ export const hallLayouts: HallLayout[] = [
         w: 14,
         h: 5,
         saunas: 2,
+        labelBelow: true,
       },
     ],
   },

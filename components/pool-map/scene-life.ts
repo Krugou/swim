@@ -29,6 +29,8 @@ const SHOWER_HEIGHT = 1;
 const SHOWER_DROPS = 3;
 /** People are drawn this much larger than life so they show at map scale. */
 const FIGURE_SCALE = 1.8;
+/** Most swimmers per lane and walkers per path (shown by busyness). */
+const MAX_PER_LANE = 3;
 
 type Track = <T extends { dispose: () => void }>(item: T) => T;
 
@@ -54,8 +56,12 @@ export interface SceneLifeOptions {
 }
 
 export interface SceneLife {
-  /** Moves everything to `elapsed` seconds and hides swimmers in lanes that aren't free. */
-  update: (elapsed: number, states: Record<string, CellState>) => void;
+  /**
+   * Moves everything to `elapsed` seconds and hides swimmers in lanes that
+   * aren't free. `perLane` (1–3) is how many swimmers each free lane shows,
+   * from the hall's typical busyness; it also scales the walkers.
+   */
+  update: (elapsed: number, states: Record<string, CellState>, perLane?: number) => void;
 }
 
 /** Small deterministic random generator so figures don't jump between renders. */
@@ -86,6 +92,8 @@ const overlaps = (a: Rect, b: Rect) =>
 
 interface Mover {
   object: THREE.Object3D;
+  /** 0 = always shown; higher slots only show when the hall is busier. */
+  slot: number;
   update: (elapsed: number) => void;
 }
 
@@ -260,7 +268,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     };
   }
 
-  // ---- Swimmers: one per lane or pool part, shown while it is free -------
+  // ---- Swimmers: up to three per lane or pool part, shown while it is free -
   const bodyGeometry = track(new THREE.CapsuleGeometry(0.17, 0.85, 4, 8));
   const headGeometry = track(new THREE.SphereGeometry(0.22, 12, 10));
   const splashGeometry = track(new THREE.SphereGeometry(0.22, 8, 6));
@@ -281,44 +289,47 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       if (length < 3) {
         continue;
       }
-      const figure = new THREE.Group();
-      const body = new THREE.Mesh(bodyGeometry, material(pick(SKIN_COLORS, random)));
-      body.rotation.z = Math.PI / 2;
-      const head = new THREE.Mesh(headGeometry, material(pick(CAP_COLORS, random)));
-      head.position.set(0.68, 0.05, 0);
-      const splash = new THREE.Mesh(splashGeometry, splashMaterial);
-      splash.position.set(-0.75, 0, 0);
-      splash.scale.set(1, 0.35, 1);
-      figure.add(body, head, splash);
-      figure.scale.setScalar(FIGURE_SCALE);
-      shadowed(figure);
-      scene.add(figure);
+      for (let slot = 0; slot < MAX_PER_LANE; slot += 1) {
+        const figure = new THREE.Group();
+        const body = new THREE.Mesh(bodyGeometry, material(pick(SKIN_COLORS, random)));
+        body.rotation.z = Math.PI / 2;
+        const head = new THREE.Mesh(headGeometry, material(pick(CAP_COLORS, random)));
+        head.position.set(0.68, 0.05, 0);
+        const splash = new THREE.Mesh(splashGeometry, splashMaterial);
+        splash.position.set(-0.75, 0, 0);
+        splash.scale.set(1, 0.35, 1);
+        figure.add(body, head, splash);
+        figure.scale.setScalar(FIGURE_SCALE);
+        shadowed(figure);
+        scene.add(figure);
 
-      const margin = 1;
-      const travel = Math.max(0.1, length - margin * 2);
-      const offsetAcross = (random() - 0.5) * Math.max(0, across - 1.6);
-      const start = random() * 2;
-      const kick = random() * Math.PI * 2;
-      swimmers.push({
-        cellId: cell.id,
-        object: figure,
-        update: (elapsed) => {
-          const { at, dir } = pingPong(start + (elapsed * SWIM_SPEED) / travel);
-          const along = margin + at * travel;
-          const x = alongX ? cell.x + along : cell.x + cell.w / 2 + offsetAcross;
-          const z = alongX ? cell.y + cell.h / 2 + offsetAcross : cell.y + along;
-          figure.position.set(x, waterY + 0.1 + Math.sin(elapsed * 6 + kick) * 0.03, z);
-          figure.rotation.y = alongX
-            ? dir > 0
-              ? 0
-              : Math.PI
-            : dir > 0
-              ? -Math.PI / 2
-              : Math.PI / 2;
-          figure.rotation.x = Math.sin(elapsed * 5 + kick) * 0.25;
-          splash.scale.set(0.8 + Math.abs(Math.sin(elapsed * 9 + kick)) * 0.6, 0.35, 1);
-        },
-      });
+        const margin = 1;
+        const travel = Math.max(0.1, length - margin * 2);
+        const offsetAcross = (random() - 0.5) * Math.max(0, across - 1.6);
+        const start = random() * 2;
+        const kick = random() * Math.PI * 2;
+        swimmers.push({
+          cellId: cell.id,
+          slot,
+          object: figure,
+          update: (elapsed) => {
+            const { at, dir } = pingPong(start + (elapsed * SWIM_SPEED) / travel);
+            const along = margin + at * travel;
+            const x = alongX ? cell.x + along : cell.x + cell.w / 2 + offsetAcross;
+            const z = alongX ? cell.y + cell.h / 2 + offsetAcross : cell.y + along;
+            figure.position.set(x, waterY + 0.1 + Math.sin(elapsed * 6 + kick) * 0.03, z);
+            figure.rotation.y = alongX
+              ? dir > 0
+                ? 0
+                : Math.PI
+              : dir > 0
+                ? -Math.PI / 2
+                : Math.PI / 2;
+            figure.rotation.x = Math.sin(elapsed * 5 + kick) * 0.25;
+            splash.scale.set(0.8 + Math.abs(Math.sin(elapsed * 9 + kick)) * 0.6, 0.35, 1);
+          },
+        });
+      }
     }
   }
 
@@ -353,7 +364,8 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
   const walkerHeadGeometry = track(new THREE.SphereGeometry(0.17, 12, 10));
   const walkers: Mover[] = [];
   for (const path of paths) {
-    const count = path.x2 - path.x1 > 30 ? 2 : 1;
+    // Long paths get a second walker; busier halls add more
+    const count = (path.x2 - path.x1 > 30 ? 2 : 1) + MAX_PER_LANE - 1;
     for (let i = 0; i < count; i += 1) {
       const figure = new THREE.Group();
       const legs = new THREE.Mesh(legGeometry, material('#1e293b'));
@@ -371,6 +383,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       const start = random() * 2;
       const step = random() * Math.PI * 2;
       walkers.push({
+        slot: i - (path.x2 - path.x1 > 30 ? 1 : 0),
         object: figure,
         update: (elapsed) => {
           const { at, dir } = pingPong(start + (elapsed * WALK_SPEED) / travel);
@@ -387,18 +400,19 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
   }
 
   return {
-    update: (elapsed, states) => {
+    update: (elapsed, states, perLane = 1) => {
       updateSteam(elapsed);
       const open = Object.values(states).some((state) => state.status !== 'closed');
       for (const swimmer of swimmers) {
-        swimmer.object.visible = states[swimmer.cellId]?.status === 'free';
+        swimmer.object.visible =
+          swimmer.slot < perLane && states[swimmer.cellId]?.status === 'free';
         if (swimmer.object.visible) {
           swimmer.update(elapsed);
         }
       }
       for (const walker of walkers) {
-        walker.object.visible = open;
-        if (open) {
+        walker.object.visible = open && walker.slot < perLane;
+        if (walker.object.visible) {
           walker.update(elapsed);
         }
       }

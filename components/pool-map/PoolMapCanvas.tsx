@@ -77,6 +77,8 @@ interface PoolMapCanvasProps {
   largeLabels?: boolean;
   /** Tiny swimmers in free lanes and people walking on the deck (kiosk). */
   people?: boolean;
+  /** Swimmers per free lane (1–3), from the hall's typical busyness. */
+  swimmersPerLane?: number;
   className?: string;
 }
 
@@ -106,6 +108,10 @@ const isSmallPool = (feature: HallFeature) =>
 
 const featureLabelAnchor = (feature: HallFeature) => {
   if (feature.kind === 'room') {
+    if (feature.labelBelow) {
+      // On the deck just in front of the room, so it doesn't hide the roof
+      return new THREE.Vector3(feature.x + 0.3, 0, feature.y + (feature.h ?? 1) + 0.4);
+    }
     // On top of the block, at its front left corner
     return new THREE.Vector3(feature.x + 0.3, ROOM_HEIGHT, feature.y + (feature.h ?? 1) - 0.3);
   }
@@ -113,8 +119,24 @@ const featureLabelAnchor = (feature: HallFeature) => {
   return new THREE.Vector3(feature.x - r - RIM_WIDTH, RIM_HEIGHT, feature.y - r - RIM_WIDTH - 0.3);
 };
 
+const formatClock = (date: Date) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
 const box = (w: number, h: number, d: number, material: THREE.Material) =>
   new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+
+/** "→ 18:30" after a reserved lane's number: when it frees up. */
+const FreeAtTag = ({ state, large }: { state: CellState | undefined; large: boolean }) =>
+  state?.status === 'reserved' && state.until ? (
+    <span
+      className={cn(
+        'ml-1 rounded bg-slate-950/75 px-1 font-semibold tabular-nums text-emerald-300',
+        large ? 'text-xs' : 'text-[8px] sm:text-[10px]',
+      )}
+    >
+      → {formatClock(state.until)}
+    </span>
+  ) : null;
 
 export const PoolMapCanvas = ({
   layout,
@@ -126,11 +148,13 @@ export const PoolMapCanvas = ({
   fill = false,
   largeLabels = false,
   people = false,
+  swimmersPerLane = 1,
   className,
 }: PoolMapCanvasProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cellsRef = useRef(new Map<string, CellObject>());
   const statesRef = useRef(states);
+  const perLaneRef = useRef(swimmersPerLane);
   const selectedRef = useRef<string | null>(selectedCellId);
   const requestRenderRef = useRef<() => void>(() => {});
   const onSelectRef = useRef(onSelect);
@@ -164,7 +188,7 @@ export const PoolMapCanvas = ({
         .map((feature) => ({
           key: `feature:${feature.id}`,
           text: feature.label ?? '',
-          kind: 'pool' as const,
+          kind: feature.labelBelow ? ('below' as const) : ('pool' as const),
           cellId: undefined,
           anchor: featureLabelAnchor(feature),
         })),
@@ -597,7 +621,7 @@ export const PoolMapCanvas = ({
       if (!reducedMotion) {
         timeUniform.value = elapsed;
       }
-      life.update(reducedMotion ? 0 : elapsed, statesRef.current);
+      life.update(reducedMotion ? 0 : elapsed, statesRef.current, perLaneRef.current);
       updateOutline();
       renderer.render(scene, camera);
       placeLabels();
@@ -681,6 +705,11 @@ export const PoolMapCanvas = ({
   }, [states, view, layout, autoRotate, people]);
 
   useEffect(() => {
+    perLaneRef.current = swimmersPerLane;
+    requestRenderRef.current();
+  }, [swimmersPerLane]);
+
+  useEffect(() => {
     selectedRef.current = selectedCellId;
     requestRenderRef.current();
   }, [selectedCellId]);
@@ -714,9 +743,10 @@ export const PoolMapCanvas = ({
             <span
               className={cn(
                 'block whitespace-nowrap font-bold leading-none',
-                label.kind === 'pool'
+                label.kind !== 'cell'
                   ? cn(
-                      '-translate-y-full rounded bg-slate-900/70 px-1.5 py-0.5 text-white',
+                      'rounded bg-slate-900/70 px-1.5 py-0.5 text-white',
+                      label.kind === 'pool' && '-translate-y-full',
                       largeLabels ? 'text-lg' : 'text-[10px] sm:text-xs',
                     )
                   : cn(
@@ -726,6 +756,7 @@ export const PoolMapCanvas = ({
               )}
             >
               {label.text}
+              {label.cellId ? <FreeAtTag state={states[label.cellId]} large={largeLabels} /> : null}
             </span>
           </span>
         ))}
