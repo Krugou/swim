@@ -11,6 +11,8 @@ import type { Precipitation } from '@/lib/weather-service';
 
 const SKIN_COLORS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const CAP_COLORS = ['#facc15', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#22c55e', '#ffffff'];
+const HAIR_COLORS = ['#1c1917', '#44403c', '#78350f', '#a16207', '#e7e5e4'];
+const TOWEL_COLORS = ['#ffffff', '#38bdf8', '#f472b6', '#facc15'];
 const OUTFIT_COLORS = ['#1d4ed8', '#be123c', '#0f766e', '#7c3aed', '#ea580c', '#334155'];
 const SAUNA_COLOR = '#a16207';
 const SAUNA_DOOR_COLOR = '#713f12';
@@ -438,8 +440,16 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
   }
 
   // ---- Swimmers: up to three per lane or pool part, shown while it is free -
-  const bodyGeometry = track(new THREE.CapsuleGeometry(0.17, 0.85, 4, 8));
-  const headGeometry = track(new THREE.SphereGeometry(0.22, 12, 10));
+  // Figures lie along +x (head first); limbs hang from pivots so they can swing
+  const torsoSwimGeometry = track(new THREE.CapsuleGeometry(0.17, 0.7, 4, 10));
+  const suitGeometry = track(new THREE.CapsuleGeometry(0.185, 0.25, 4, 10));
+  const headGeometry = track(new THREE.SphereGeometry(0.2, 14, 10));
+  const capGeometry = track(
+    new THREE.SphereGeometry(0.215, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+  );
+  const goggleGeometry = track(new THREE.SphereGeometry(0.055, 8, 6));
+  const swimArmGeometry = track(new THREE.CapsuleGeometry(0.065, 0.5, 4, 8));
+  const swimLegGeometry = track(new THREE.CapsuleGeometry(0.08, 0.5, 4, 8));
   const splashGeometry = track(new THREE.SphereGeometry(0.22, 8, 6));
   const splashMaterial = track(
     new THREE.MeshStandardMaterial({
@@ -449,6 +459,15 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       depthWrite: false,
     }),
   );
+  /** A limb on a pivot: the limb points along +x from the pivot. */
+  const limb = (geometry: THREE.BufferGeometry, color: string, length: number) => {
+    const pivot = new THREE.Group();
+    const mesh = new THREE.Mesh(geometry, material(color));
+    mesh.rotation.z = -Math.PI / 2;
+    mesh.position.x = length / 2;
+    pivot.add(mesh);
+    return pivot;
+  };
   const swimmers: Swimmer[] = [];
   for (const pool of layout.pools) {
     for (const cell of pool.cells) {
@@ -459,17 +478,47 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         continue;
       }
       for (let slot = 0; slot < MAX_PER_LANE; slot += 1) {
+        const skin = pick(SKIN_COLORS, random);
+        const suit = pick(OUTFIT_COLORS, random);
+        const backstroke = random() < 0.25;
         const figure = new THREE.Group();
-        const body = new THREE.Mesh(bodyGeometry, material(pick(SKIN_COLORS, random)));
-        body.rotation.z = Math.PI / 2;
-        const head = new THREE.Mesh(headGeometry, material(pick(CAP_COLORS, random)));
-        head.position.set(0.68, 0.05, 0);
+        figure.rotation.order = 'YXZ';
+        const torso = new THREE.Mesh(torsoSwimGeometry, material(skin));
+        torso.rotation.z = Math.PI / 2;
+        torso.position.x = 0.05;
+        const swimsuit = new THREE.Mesh(suitGeometry, material(suit));
+        swimsuit.rotation.z = Math.PI / 2;
+        swimsuit.position.x = -0.3;
+        const head = new THREE.Group();
+        head.position.set(0.68, 0.04, 0);
+        const face = new THREE.Mesh(headGeometry, material(skin));
+        const cap = new THREE.Mesh(capGeometry, material(pick(CAP_COLORS, random)));
+        // Lying face down: the cap covers the crown (+x) and the back of the head (+y)
+        cap.rotation.z = -Math.PI / 4;
+        head.add(face, cap);
+        for (const side of [-1, 1]) {
+          const goggle = new THREE.Mesh(goggleGeometry, material('#0f172a'));
+          goggle.position.set(0.12, -0.12, side * 0.07);
+          head.add(goggle);
+        }
+        const arms = [-1, 1].map((side) => {
+          const arm = limb(swimArmGeometry, skin, 0.6);
+          arm.position.set(0.38, 0.04, side * 0.22);
+          return arm;
+        });
+        const legs = [-1, 1].map((side) => {
+          const leg = limb(swimLegGeometry, skin, 0.62);
+          leg.position.set(-0.4, 0, side * 0.1);
+          leg.rotation.y = Math.PI;
+          return leg;
+        });
         const splash = new THREE.Mesh(splashGeometry, splashMaterial);
-        splash.position.set(-0.75, 0, 0);
+        splash.position.set(-1.05, 0, 0);
         splash.scale.set(1, 0.35, 1);
-        figure.add(body, head, splash);
+        figure.add(torso, swimsuit, head, ...arms, ...legs, splash);
         figure.scale.setScalar(FIGURE_SCALE);
         shadowed(figure);
+        splash.castShadow = false;
         scene.add(figure);
 
         const margin = 1;
@@ -494,8 +543,20 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
               : dir > 0
                 ? -Math.PI / 2
                 : Math.PI / 2;
-            figure.rotation.x = Math.sin(elapsed * 5 + kick) * 0.25;
-            splash.scale.set(0.8 + Math.abs(Math.sin(elapsed * 9 + kick)) * 0.6, 0.35, 1);
+            // Body rolls with each stroke; backstrokers lie face up
+            const stroke = elapsed * 3.2 + kick;
+            figure.rotation.x = (backstroke ? Math.PI : 0) + Math.sin(stroke) * 0.3;
+            // Arms turn full circles, half a turn apart: over the water
+            // forwards in front crawl, backwards in backstroke
+            for (const [i, arm] of arms.entries()) {
+              arm.rotation.z = (backstroke ? 1 : -1) * (stroke + i * Math.PI);
+            }
+            // Flutter kick
+            for (const [i, leg] of legs.entries()) {
+              leg.rotation.z = Math.sin(elapsed * 11 + kick + i * Math.PI) * 0.35;
+            }
+            head.rotation.x = backstroke ? 0 : Math.max(0, Math.sin(stroke)) * 0.6;
+            splash.scale.set(0.8 + Math.abs(Math.sin(elapsed * 11 + kick)) * 0.6, 0.35, 1);
           },
         });
       }
@@ -528,22 +589,85 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     }
   }
 
-  const legGeometry = track(new THREE.CapsuleGeometry(0.15, 0.4, 4, 8));
-  const torsoGeometry = track(new THREE.CapsuleGeometry(0.2, 0.3, 4, 8));
-  const walkerHeadGeometry = track(new THREE.SphereGeometry(0.17, 12, 10));
+  // Standing figures face +x; limbs hang down from hip and shoulder pivots
+  const legGeometry = track(new THREE.CapsuleGeometry(0.085, 0.42, 4, 8));
+  const armGeometry = track(new THREE.CapsuleGeometry(0.06, 0.38, 4, 8));
+  const torsoGeometry = track(new THREE.CapsuleGeometry(0.19, 0.3, 4, 10));
+  const hipsGeometry = track(new THREE.CapsuleGeometry(0.17, 0.08, 4, 10));
+  const walkerHeadGeometry = track(new THREE.SphereGeometry(0.16, 14, 10));
+  const hairGeometry = track(
+    new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+  );
+  const footGeometry = track(new THREE.BoxGeometry(0.22, 0.05, 0.1));
+  const towelGeometry = track(new THREE.BoxGeometry(0.12, 0.55, 0.3));
+  const rescueTubeGeometry = track(new THREE.CapsuleGeometry(0.07, 0.6, 4, 8));
+  /** A limb hanging down from a pivot. */
+  const hanging = (geometry: THREE.BufferGeometry, color: string, length: number) => {
+    const pivot = new THREE.Group();
+    const mesh = new THREE.Mesh(geometry, material(color));
+    mesh.position.y = -length / 2;
+    pivot.add(mesh);
+    return pivot;
+  };
+  interface Body {
+    figure: THREE.Group;
+    legs: THREE.Group[];
+    arms: THREE.Group[];
+    head: THREE.Group;
+  }
+  const makePerson = (top: string, bottom: string, sitting = false): Body => {
+    const skin = pick(SKIN_COLORS, random);
+    const figure = new THREE.Group();
+    const legs = [-1, 1].map((side) => {
+      const leg = hanging(legGeometry, skin, 0.55);
+      leg.position.set(0, 0.62, side * 0.1);
+      const foot = new THREE.Mesh(footGeometry, material(bottom));
+      foot.position.set(0.05, -0.6, 0);
+      leg.add(foot);
+      return leg;
+    });
+    const hips = new THREE.Mesh(hipsGeometry, material(bottom));
+    hips.position.y = 0.66;
+    const torso = new THREE.Mesh(torsoGeometry, material(top));
+    torso.position.y = 0.92;
+    const arms = [-1, 1].map((side) => {
+      const arm = hanging(armGeometry, skin, 0.48);
+      arm.position.set(0, 1.08, side * 0.25);
+      arm.rotation.x = -side * 0.12;
+      return arm;
+    });
+    const head = new THREE.Group();
+    head.position.y = 1.3;
+    const face = new THREE.Mesh(walkerHeadGeometry, material(skin));
+    const hair = new THREE.Mesh(hairGeometry, material(pick(HAIR_COLORS, random)));
+    hair.position.set(-0.015, 0.02, 0);
+    hair.rotation.z = 0.35;
+    head.add(face, hair);
+    figure.add(...legs, hips, torso, ...arms, head);
+    if (sitting) {
+      // Thighs forward along +x, shins hanging down
+      for (const leg of legs) {
+        leg.rotation.z = Math.PI / 2;
+      }
+    }
+    return { figure, legs, arms, head };
+  };
+
   const walkers: Mover[] = [];
   for (const path of paths) {
     // Long paths get a second walker; busier halls add more
     const count = (path.x2 - path.x1 > 30 ? 2 : 1) + MAX_PER_LANE - 1;
     for (let i = 0; i < count; i += 1) {
-      const figure = new THREE.Group();
-      const legs = new THREE.Mesh(legGeometry, material('#1e293b'));
-      legs.position.y = 0.35;
-      const torso = new THREE.Mesh(torsoGeometry, material(pick(OUTFIT_COLORS, random)));
-      torso.position.y = 0.85;
-      const head = new THREE.Mesh(walkerHeadGeometry, material(pick(SKIN_COLORS, random)));
-      head.position.y = 1.22;
-      figure.add(legs, torso, head);
+      const outfit = pick(OUTFIT_COLORS, random);
+      // Some are in a swimsuit, some in a T-shirt and shorts
+      const top = random() < 0.5 ? outfit : pick(SKIN_COLORS, random);
+      const { figure, legs, arms, head } = makePerson(top, outfit);
+      if (random() < 0.5) {
+        // A towel over one shoulder
+        const towel = new THREE.Mesh(towelGeometry, material(pick(TOWEL_COLORS, random)));
+        towel.position.set(0, 1.0, 0.2);
+        figure.add(towel);
+      }
       figure.scale.setScalar(FIGURE_SCALE);
       shadowed(figure);
       scene.add(figure);
@@ -556,43 +680,57 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         object: figure,
         update: (elapsed) => {
           const { at, dir } = pingPong(start + (elapsed * WALK_SPEED) / travel);
-          figure.position.set(
-            path.x1 + at * travel,
-            Math.abs(Math.sin(elapsed * 7 + step)) * 0.06,
-            path.y,
-          );
+          const swing = Math.sin(elapsed * 7 + step);
+          figure.position.set(path.x1 + at * travel, Math.abs(swing) * 0.04, path.y);
           figure.rotation.y = dir > 0 ? 0 : Math.PI;
-          figure.rotation.z = Math.sin(elapsed * 7 + step) * 0.05;
+          // Legs and the opposite arms swing with each step
+          legs[0]?.rotation.set(0, 0, swing * 0.5);
+          legs[1]?.rotation.set(0, 0, -swing * 0.5);
+          arms[0]?.rotation.set(0.12, 0, -swing * 0.45);
+          arms[1]?.rotation.set(-0.12, 0, swing * 0.45);
+          head.rotation.y = Math.sin(elapsed * 0.5 + step) * 0.3;
         },
       });
     }
   }
 
   // ---- Lifeguards on their chairs, looking around -------------------------
-  const guardBody = track(new THREE.CapsuleGeometry(0.2, 0.3, 4, 8));
   for (const feature of layout.features ?? []) {
     if (feature.kind !== 'lifeguard') {
       continue;
     }
-    const figure = new THREE.Group();
-    const torso = new THREE.Mesh(guardBody, material('#dc2626'));
-    torso.position.y = 0.35;
-    const head = new THREE.Mesh(walkerHeadGeometry, material(pick(SKIN_COLORS, random)));
-    head.position.y = 0.75;
-    const legs = new THREE.Mesh(legGeometry, material('#facc15'));
-    legs.rotation.x = Math.PI / 2;
-    legs.position.set(0, 0.05, 0.3);
-    figure.add(torso, head, legs);
-    figure.scale.setScalar(FIGURE_SCALE * 0.75);
-    shadowed(figure);
-    figure.position.set(feature.x + (feature.w ?? 1) / 2, 1.65, feature.y + (feature.h ?? 1) / 2);
-    scene.add(figure);
+    const { figure, arms, head } = makePerson('#dc2626', '#facc15', true);
+    // Hands resting on a rescue tube across the lap
+    for (const arm of arms) {
+      arm.rotation.z = 0.7;
+    }
+    const tube = new THREE.Mesh(rescueTubeGeometry, material('#dc2626'));
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0.32, 0.72, 0);
+    const visor = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 14, 1, false, 0, Math.PI)),
+      material('#facc15'),
+    );
+    // Peak over the face (the half disc on the +x side)
+    visor.position.set(0.04, 0.1, 0);
+    head.add(visor);
+    figure.add(tube);
+    // Facing +z (out from the chair back), sitting on the seat
+    const seated = new THREE.Group();
+    figure.rotation.y = -Math.PI / 2;
+    figure.position.y = -0.62;
+    seated.add(figure);
+    seated.scale.setScalar(FIGURE_SCALE * 0.75);
+    shadowed(seated);
+    seated.position.set(feature.x + (feature.w ?? 1) / 2, 1.65, feature.y + 0.3);
+    scene.add(seated);
     const look = random() * Math.PI * 2;
     walkers.push({
       slot: -1,
-      object: figure,
+      object: seated,
       update: (elapsed) => {
-        figure.rotation.y = Math.sin(elapsed * 0.4 + look) * 0.9;
+        seated.rotation.y = Math.sin(elapsed * 0.4 + look) * 0.6;
+        head.rotation.y = Math.sin(elapsed * 0.9 + look) * 0.5;
       },
     });
   }
