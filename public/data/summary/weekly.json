@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-18T07:12:11.658Z",
+  "lastUpdated": "2026-12-18T08:13:34.629Z",
   "period": "weekly",
   "daysOfData": 8,
   "halls": {
@@ -7,15 +7,15 @@
       "name": "Matinkylän uimahalli",
       "hourlyAverage": {
         "6": 0.36,
-        "7": 0.54,
-        "8": 0.54,
+        "7": 0.53,
+        "8": 0.53,
         "9": 0.59,
         "10": 0.79,
         "11": 0.67,
         "12": 0.67,
         "13": 0.67,
         "14": 0.67,
-        "15": 0.66,
+        "15": 0.65,
         "16": 0.83,
         "17": 0.67,
         "18": 0.67,
@@ -26,15 +26,15 @@
       },
       "weekdayAverage": {
         "6": 0.36,
-        "7": 0.54,
-        "8": 0.54,
+        "7": 0.53,
+        "8": 0.53,
         "9": 0.59,
         "10": 0.79,
         "11": 0.67,
         "12": 0.67,
         "13": 0.67,
         "14": 0.67,
-        "15": 0.66,
+        "15": 0.65,
         "16": 0.83,
         "17": 0.67,
         "18": 0.67,
@@ -72,7 +72,7 @@
         16,
         20
       ],
-      "totalSnapshots": 157
+      "totalSnapshots": 158
     },
     "leppavaaran-uimahalli": {
       "name": "Leppävaaran uimahalli",
@@ -143,7 +143,7 @@
         10,
         17
       ],
-      "totalSnapshots": 157
+      "totalSnapshots": 158
     },
     "espoonlahden-uimahalli": {
       "name": "Espoonlahden uimahalli",
@@ -214,7 +214,7 @@
         18,
         17
       ],
-      "totalSnapshots": 157
+      "totalSnapshots": 158
     },
     "keski-espoon-uimahalli": {
       "name": "Keski-Espoon uimahalli",
@@ -222,8 +222,8 @@
         "6": 0.21,
         "7": 0.25,
         "8": 0.21,
-        "9": 0.47,
-        "10": 0.47,
+        "9": 0.48,
+        "10": 0.48,
         "11": 0.67,
         "12": 0.67,
         "13": 0.67,
@@ -241,8 +241,8 @@
         "6": 0.21,
         "7": 0.25,
         "8": 0.21,
-        "9": 0.47,
-        "10": 0.47,
+        "9": 0.48,
+        "10": 0.48,
         "11": 0.67,
         "12": 0.67,
         "13": 0.67,
@@ -285,7 +285,7 @@
         14,
         15
       ],
-      "totalSnapshots": 157
+      "totalSnapshots": 158
     },
     "olari-uimahalli": {
       "name": "Olari uimahalli",
@@ -356,7 +356,7 @@
         17,
         16
       ],
-      "totalSnapshots": 157
+      "totalSnapshots": 158
     }
   }
 }
