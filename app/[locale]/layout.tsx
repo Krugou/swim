@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { Mona_Sans, Space_Grotesk } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { ThemeProvider } from '@/components/ThemeProvider';
@@ -56,10 +56,10 @@ const spaceGrotesk = Space_Grotesk({
   variable: '--font-space-grotesk',
 });
 
-const inter = Inter({
+const monaSans = Mona_Sans({
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-mona-sans',
 });
 
 const RootLayout = async ({
@@ -86,7 +86,7 @@ const RootLayout = async ({
   return (
     <html lang={locale} suppressHydrationWarning>
       <head />
-      <body className={`${spaceGrotesk.variable} ${inter.variable} font-sans antialiased`}>
+      <body className={`${spaceGrotesk.variable} ${monaSans.variable} font-sans antialiased`}>
         <a href="#main-content" className="skip-to-content">
           {t('skipToContent')}
         </a>
