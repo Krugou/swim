@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-18T15:10:41.026Z",
+  "lastUpdated": "2026-12-18T16:11:27.174Z",
   "period": "weekly",
   "daysOfData": 8,
   "halls": {
@@ -9,7 +9,7 @@
         "6": 0.32,
         "7": 0.51,
         "8": 0.51,
-        "9": 0.59,
+        "9": 0.6,
         "10": 0.77,
         "11": 0.67,
         "12": 0.67,
@@ -28,7 +28,7 @@
         "6": 0.32,
         "7": 0.51,
         "8": 0.51,
-        "9": 0.59,
+        "9": 0.6,
         "10": 0.77,
         "11": 0.67,
         "12": 0.67,
@@ -72,7 +72,7 @@
         16,
         20
       ],
-      "totalSnapshots": 165
+      "totalSnapshots": 166
     },
     "leppavaaran-uimahalli": {
       "name": "Leppävaaran uimahalli",
@@ -143,12 +143,12 @@
         10,
         17
       ],
-      "totalSnapshots": 165
+      "totalSnapshots": 166
     },
     "espoonlahden-uimahalli": {
       "name": "Espoonlahden uimahalli",
       "hourlyAverage": {
-        "6": 0.6,
+        "6": 0.61,
         "7": 0.68,
         "8": 0.68,
         "9": 0.68,
@@ -167,7 +167,7 @@
         "22": 0.33
       },
       "weekdayAverage": {
-        "6": 0.6,
+        "6": 0.61,
         "7": 0.68,
         "8": 0.68,
         "9": 0.68,
@@ -214,7 +214,7 @@
         18,
         17
       ],
-      "totalSnapshots": 165
+      "totalSnapshots": 166
     },
     "keski-espoon-uimahalli": {
       "name": "Keski-Espoon uimahalli",
@@ -222,8 +222,8 @@
         "6": 0.23,
         "7": 0.26,
         "8": 0.23,
-        "9": 0.53,
-        "10": 0.53,
+        "9": 0.54,
+        "10": 0.54,
         "11": 0.67,
         "12": 0.67,
         "13": 0.67,
@@ -241,8 +241,8 @@
         "6": 0.23,
         "7": 0.26,
         "8": 0.23,
-        "9": 0.53,
-        "10": 0.53,
+        "9": 0.54,
+        "10": 0.54,
         "11": 0.67,
         "12": 0.67,
         "13": 0.67,
@@ -285,7 +285,7 @@
         14,
         15
       ],
-      "totalSnapshots": 165
+      "totalSnapshots": 166
     },
     "olari-uimahalli": {
       "name": "Olari uimahalli",
@@ -356,7 +356,7 @@
         17,
         16
       ],
-      "totalSnapshots": 165
+      "totalSnapshots": 166
     }
   }
 }
