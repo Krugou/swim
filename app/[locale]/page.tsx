@@ -1,6 +1,7 @@
 'use client';
 
 import { SwimmingHallCard } from '@/components/SwimmingHallCard';
+import { BuildInfo } from '@/components/BuildInfo';
 import { swimmingHallData } from '@/lib/swimming-halls-data';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
@@ -244,6 +245,7 @@ const Home = (): ReactElement => {
                 📊 {tFooter('dataUpdated')}: {new Date(lastDataUpdate).toLocaleString()}
               </p>
             ) : null}
+            <BuildInfo />
           </div>
         </div>
       </footer>

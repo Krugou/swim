@@ -22,6 +22,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Full history: the footer shows the latest code change and counts commits
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v7

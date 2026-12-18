@@ -86,7 +86,11 @@
   "footer": {
     "personalUse": "Tämä sivusto on tehty Krugoun henkilökohtaiseen käyttöön. Voit vapaasti jakaa sitä muille, jos haluat.",
     "copyright": "Uimahallin aikataulut. Kaikki oikeudet pidätetään.",
-    "dataUpdated": "Tiedot päivitetty"
+    "dataUpdated": "Tiedot päivitetty",
+    "version": "Versio",
+    "codeUpdated": "Koodi päivitetty",
+    "latestChange": "Viimeisin muutos",
+    "built": "Koottu"
   },
   "about": {
     "title": "Tietoa projektista",

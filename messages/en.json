@@ -86,7 +86,11 @@
   "footer": {
     "personalUse": "This website is made for Krugou's personal use. Feel free to share it with others if you like.",
     "copyright": "Swimming Hall Schedules. All rights reserved.",
-    "dataUpdated": "Data updated"
+    "dataUpdated": "Data updated",
+    "version": "Version",
+    "codeUpdated": "Code updated",
+    "latestChange": "Latest change",
+    "built": "Built"
   },
   "about": {
     "title": "About This Project",
