@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 
+import { canvasFont, useFontsReady } from '@/lib/canvas-font';
+
 interface TrendDataPoint {
   date: string;
   averageRate: number;
@@ -15,6 +17,7 @@ interface TrendChartProps {
 
 export const TrendChart = ({ data, height = 180, color = '#3b82f6' }: TrendChartProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fontsReady = useFontsReady();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -52,7 +55,7 @@ export const TrendChart = ({ data, height = 180, color = '#3b82f6' }: TrendChart
     // Y-axis (0-100%)
     const textColor = getComputedStyle(canvas).getPropertyValue('color') || '#999';
     ctx.fillStyle = textColor;
-    ctx.font = '10px Inter, system-ui, sans-serif';
+    ctx.font = canvasFont('10px');
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
 
@@ -128,7 +131,7 @@ export const TrendChart = ({ data, height = 180, color = '#3b82f6' }: TrendChart
 
     // X-axis labels (show every Nth label to avoid overlap)
     ctx.fillStyle = textColor;
-    ctx.font = '9px Inter, system-ui, sans-serif';
+    ctx.font = canvasFont('9px');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
 
@@ -148,7 +151,7 @@ export const TrendChart = ({ data, height = 180, color = '#3b82f6' }: TrendChart
         ctx.restore();
       }
     }
-  }, [data, height, color]);
+  }, [data, height, color, fontsReady]);
 
   return (
     <canvas ref={canvasRef} className="w-full text-foreground" style={{ height: `${height}px` }} />

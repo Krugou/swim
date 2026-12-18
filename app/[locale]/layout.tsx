@@ -84,9 +84,13 @@ const RootLayout = async ({
   const t = await getTranslations('accessibility');
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html
+      lang={locale}
+      className={`${spaceGrotesk.variable} ${monaSans.variable}`}
+      suppressHydrationWarning
+    >
       <head />
-      <body className={`${spaceGrotesk.variable} ${monaSans.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         <a href="#main-content" className="skip-to-content">
           {t('skipToContent')}
         </a>

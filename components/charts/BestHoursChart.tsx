@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 
+import { canvasFont, useFontsReady } from '@/lib/canvas-font';
+
 interface BestHoursChartProps {
   data: Record<string, number>; // hour -> reservation rate (0-1)
   bestHours: number[];
@@ -16,6 +18,7 @@ export const BestHoursChart = ({
   height = 200,
 }: BestHoursChartProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fontsReady = useFontsReady();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -56,7 +59,7 @@ export const BestHoursChart = ({
 
     // Y-axis labels
     ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('color') || '#999';
-    ctx.font = '10px Inter, system-ui, sans-serif';
+    ctx.font = canvasFont('10px');
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
 
@@ -117,7 +120,7 @@ export const BestHoursChart = ({
       // Value on top of bar
       if (barH > 20) {
         ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px Inter, system-ui, sans-serif';
+        ctx.font = canvasFont('bold 10px');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         ctx.fillText(`${Math.round(freeRate * 100)}%`, x + barW / 2, y - 3);
@@ -125,10 +128,7 @@ export const BestHoursChart = ({
 
       // Hour label
       ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('color') || '#999';
-      ctx.font =
-        isBest || isWorst
-          ? 'bold 11px Inter, system-ui, sans-serif'
-          : '11px Inter, system-ui, sans-serif';
+      ctx.font = isBest || isWorst ? canvasFont('bold 11px') : canvasFont('11px');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(`${hour}`, x + barW / 2, h - paddingBottom + 6);
@@ -136,15 +136,15 @@ export const BestHoursChart = ({
       // Star/dot indicator for best/worst
       if (isBest) {
         ctx.fillStyle = '#22c55e';
-        ctx.font = '12px Inter, system-ui, sans-serif';
+        ctx.font = canvasFont('12px');
         ctx.fillText('★', x + barW / 2, h - paddingBottom + 18);
       } else if (isWorst) {
         ctx.fillStyle = '#ef4444';
-        ctx.font = '10px Inter, system-ui, sans-serif';
+        ctx.font = canvasFont('10px');
         ctx.fillText('●', x + barW / 2, h - paddingBottom + 18);
       }
     }
-  }, [data, bestHours, worstHours, height]);
+  }, [data, bestHours, worstHours, height, fontsReady]);
 
   return (
     <canvas ref={canvasRef} className="w-full text-foreground" style={{ height: `${height}px` }} />

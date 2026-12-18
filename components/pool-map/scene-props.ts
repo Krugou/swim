@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { HallLayout, PoolArea } from '@/lib/pool-layouts';
 import { createDeckSpace, type Rect } from '@/components/pool-map/hall-geometry';
+import { canvasFont } from '@/lib/canvas-font';
 
 /**
  * Props around the pools: underwater lights, pace clocks, rescue rings,
@@ -421,7 +422,7 @@ export const createSceneProps = (options: ScenePropsOptions): SceneProps => {
       context.fillStyle = SIGN_COLOR;
       context.fillRect(0, 0, 512, 96);
       context.fillStyle = '#ffffff';
-      context.font = 'bold 40px system-ui, sans-serif';
+      context.font = canvasFont('bold 40px');
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillText(layout.hallName.toUpperCase(), 256, 50, 480);

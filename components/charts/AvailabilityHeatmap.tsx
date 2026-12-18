@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 
+import { canvasFont, useFontsReady } from '@/lib/canvas-font';
+
 interface AvailabilityHeatmapProps {
   data: Record<string, number>; // hour -> reservation rate (0-1)
   weekdayData?: Record<string, number>;
@@ -20,6 +22,7 @@ export const AvailabilityHeatmap = ({
   height = 120,
 }: AvailabilityHeatmapProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fontsReady = useFontsReady();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,7 +72,7 @@ export const AvailabilityHeatmap = ({
     // Title
     if (label) {
       ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('color') || '#fff';
-      ctx.font = 'bold 13px Inter, system-ui, sans-serif';
+      ctx.font = canvasFont('bold 13px');
       ctx.textAlign = 'left';
       ctx.fillText(label, paddingLeft, 18);
     }
@@ -93,7 +96,7 @@ export const AvailabilityHeatmap = ({
         // Rate text inside cell
         if (cellW > 30) {
           ctx.fillStyle = rate > 0.5 ? '#fff' : '#000';
-          ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+          ctx.font = canvasFont('bold 11px');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`${Math.round(rate * 100)}%`, x + cellW / 2, y + cellH / 2);
@@ -103,7 +106,7 @@ export const AvailabilityHeatmap = ({
       // Row label
       if (datasets.length > 1) {
         ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('color') || '#fff';
-        ctx.font = '11px Inter, system-ui, sans-serif';
+        ctx.font = canvasFont('11px');
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillText(
@@ -116,7 +119,7 @@ export const AvailabilityHeatmap = ({
 
     // Hour labels at bottom
     ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('color') || '#999';
-    ctx.font = '11px Inter, system-ui, sans-serif';
+    ctx.font = canvasFont('11px');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
 
@@ -144,13 +147,13 @@ export const AvailabilityHeatmap = ({
       ctx.fill();
 
       ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('color') || '#999';
-      ctx.font = '9px Inter, system-ui, sans-serif';
+      ctx.font = canvasFont('9px');
       ctx.textAlign = 'left';
       ctx.fillText('Free', legendX, legendY + 4);
       ctx.textAlign = 'right';
       ctx.fillText('Busy', legendX + legendW, legendY + 4);
     }
-  }, [data, weekdayData, weekendData, label, showLegend, height]);
+  }, [data, weekdayData, weekendData, label, showLegend, height, fontsReady]);
 
   return (
     <canvas ref={canvasRef} className="w-full text-foreground" style={{ height: `${height}px` }} />
