@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-18T22:08:15.578Z",
+  "lastUpdated": "2026-12-18T23:08:40.025Z",
   "period": "yearly",
   "daysOfData": 295,
   "halls": {
@@ -72,7 +72,7 @@
         16,
         17
       ],
-      "totalSnapshots": 3639
+      "totalSnapshots": 3640
     },
     "leppavaaran-uimahalli": {
       "name": "Leppävaaran uimahalli",
@@ -143,7 +143,7 @@
         10,
         16
       ],
-      "totalSnapshots": 3639
+      "totalSnapshots": 3640
     },
     "espoonlahden-uimahalli": {
       "name": "Espoonlahden uimahalli",
@@ -214,7 +214,7 @@
         14,
         11
       ],
-      "totalSnapshots": 3639
+      "totalSnapshots": 3640
     },
     "keski-espoon-uimahalli": {
       "name": "Keski-Espoon uimahalli",
@@ -285,7 +285,7 @@
         14,
         17
       ],
-      "totalSnapshots": 3639
+      "totalSnapshots": 3640
     },
     "olari-uimahalli": {
       "name": "Olari uimahalli",
@@ -300,8 +300,8 @@
         "13": 0.62,
         "14": 0.66,
         "15": 0.66,
-        "16": 0.67,
-        "17": 0.63,
+        "16": 0.68,
+        "17": 0.62,
         "18": 0.59,
         "19": 0.55,
         "20": 0.48,
@@ -356,7 +356,7 @@
         15,
         14
       ],
-      "totalSnapshots": 3639
+      "totalSnapshots": 3640
     }
   }
 }
