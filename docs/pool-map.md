@@ -19,6 +19,11 @@ document explains how they are built so they can be redesigned later.
 | `lib/pool-status.ts`                    | Turns bookings into a status per cell (`free` / `reserved` / `closed`) and per-pool summaries |
 | `lib/hooks/use-hall-bookings.ts`        | Fetches today's bookings for every resource of one hall or several halls                      |
 | `components/pool-map/PoolMapCanvas.tsx` | three.js scene: water, rims, lane ropes, bridge, cells, camera, labels, picking               |
+| `components/pool-map/PoolMapSvg.tsx`    | The flat SVG floor plan used for the dialog's 2D view and on phones                           |
+| `components/pool-map/scene-details.ts`  | Static pool details: lane lines, rope floats, starting blocks, flags, ladders, grating        |
+| `components/pool-map/scene-props.ts`    | Props on the free deck: lights, pace clocks, rescue rings, benches, plants, loungers, signs   |
+| `components/pool-map/scene-life.ts`     | Animated life: steam, showers, bubbles, fountains, weather, and (kiosk) people and swimmers   |
+| `components/pool-map/hall-geometry.ts`  | Shared placement: gym stations, café tables, obstacles, walking paths and free deck space     |
 | `components/pool-map/PoolMapDialog.tsx` | The dialog: time slider, legend, details panel, list view, 3D/2D switch                       |
 | `components/pool-map/status-colors.ts`  | Status colours shared by the canvas, legend and kiosk                                         |
 | `components/kiosk/*`                    | Kiosk mode: provider (idle timer and context), header button and slideshow                    |
@@ -278,6 +283,39 @@ These constants live in `PoolMapCanvas.tsx`:
 - With `prefers-reduced-motion`, the water stops moving, the camera stops
   swaying and blocks don't animate; frames render only when something changes.
 
+### Details, props and people
+
+The canvas builds the static scene itself, then adds three layers, each in its
+own module:
+
+- **`scene-details.ts`** (all views): lane lines on the pool floor, lane ropes
+  with floats that turn red near each end, starting blocks and backstroke flags
+  on lane pools, ladders and rim grating.
+- **`scene-props.ts`** (all views): underwater lights (glowing at night), pace
+  clocks, rescue rings, benches, potted plants, kickboards and noodles, light
+  poles, a lit entrance sign with turnstiles, and loungers and parasols by
+  outdoor pools in season. Props go only where the deck is free
+  (`createDeckSpace` in `hall-geometry.ts`). It returns the bench `seats` for
+  the people layer.
+- **`scene-life.ts`**: always sauna steam and chimneys, showers, whirlpool
+  bubbles and steam, swirl pool foam, kids' pool mushroom fountains and
+  snow or rain over outdoor pools. With the `people` prop (kiosk mode only) it
+  also adds figures with limbs and outfits:
+  - swimmers doing front crawl or backstroke in free lanes (1–3 per lane by
+    busyness), hidden while the lane is reserved or closed;
+  - walkers on paths beside the pools, lifeguards on their chairs;
+  - divers walking out and diving off the boards, someone going down the
+    slide, bathers in whirlpools, a dipper in each cold pool, kids splashing
+    in kids' pools, runners and lifters in the gym, café customers, people on
+    benches and people sitting on the edge of smaller pools.
+
+  Figures are drawn 1.8 × life size and use a seeded random generator so they
+  don't jump between renders.
+
+`hall-geometry.ts` keeps placement in one place so the static scene, props and
+people agree on where gym machines, café tables, walking paths and obstacles
+are.
+
 ## 2D plan (SVG) and phones
 
 The dialog's **2D** view is `components/pool-map/PoolMapSvg.tsx`: a flat SVG
@@ -314,11 +352,10 @@ The canvas still supports `view="2d"`, but the dialog no longer uses it.
   - per-pool free counts, a bar per lane/part and the next change;
   - a clock.
     All halls' bookings load at once and refresh every 5 minutes.
-  - miniature life (`components/pool-map/scene-life.ts`, the canvas
-    `people` prop): a swimmer in each free lane or pool part, hidden while
-    it's reserved or closed, and people walking beside pools where nothing is
-    in the way. They are hidden when the whole hall is closed and drawn
-    1.8 × life size so they show at map scale.
+  - miniature life (the canvas `people` prop): swimmers in free lanes and
+    people walking, diving, sliding, bathing and training around the hall
+    (see [Details, props and people](#details-props-and-people)). They are
+    hidden when the whole hall is closed.
 - **Map details**: reserved lanes show when they free up ("→ 18:30", also in
   the dialog). The kiosk passes extra props to the canvas:
   - `swimmersPerLane` (1–3) from the hall's typical busyness for the hour

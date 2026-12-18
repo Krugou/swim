@@ -2,7 +2,10 @@
 
 ## File Organization & Naming
 
-- **Files**: Use kebab-case for files (e.g., `swimming-hall-card.tsx`).
+- **Files**: PascalCase for component files (e.g., `SwimmingHallCard.tsx`,
+  `components/ui/Button.tsx`); kebab-case for other modules (e.g.,
+  `lib/opening-hours.ts`, `lib/hooks/use-hall-bookings.ts`,
+  `components/pool-map/scene-life.ts`).
 - **Components**: Use PascalCase (e.g., `SwimmingHallCard`).
 - **Types/Interfaces**: Use PascalCase with descriptive names.
 - **Constants**: Use UPPER_SNAKE_CASE (e.g., `FREE_PRACTICE_TEXT`).
@@ -31,6 +34,15 @@
 
 ## Data Fetching
 
-- **Client-Side**: Used for real-time data that changes frequently.
-- Use the provided proxy (`proxy.aleksi-nokelainen.workers.dev`) to bypass CORS if needed.
+- **Client-side only**: the site is a static export, so booking data is
+  fetched in the browser with TanStack Query hooks in `lib/hooks/`.
+- Call Enkora through `lib/reservation-utils.ts`, which adds the CORS proxy
+  (`proxy.aleksi-nokelainen.workers.dev`).
 - Always include proper error handling and loading states.
+
+## Testing
+
+- Add or update Vitest tests in `tests/` for logic changes (`tests/lib/` for
+  `lib/`).
+- E2E tests in `e2e/` mock the Espoo API (`e2e/espoo-mock.ts`); never depend on
+  live data.

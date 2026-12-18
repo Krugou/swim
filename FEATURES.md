@@ -1,102 +1,76 @@
-# New Features Added 🎉
+# Features
 
-## Maps View 🗺️
+A user's guide to what the app does. Developer details for the pool map and
+kiosk mode are in [docs/pool-map.md](docs/pool-map.md).
 
-- **Interactive Leaflet Map**: View all swimming halls on an interactive map
-- **User Location**: Shows your current location with a blue marker and radius
-- **Hall Markers**: Click on any hall marker to see details and get directions
-- **Google Maps Integration**: Get directions directly to any swimming hall
+## Hall cards (home page)
 
-## Push Notifications 🔔
+- One card per hall with its whole pool, therapy pool and gym, coloured by
+  status now and over the next hours. Free practice ("Vapaaharjoitte") counts
+  as free.
+- Opening status by the hall's name ("Open until 21:00", "Closed · opens
+  tomorrow 06:00"). While a hall is closed each resource shows its next free
+  time during opening hours.
+- The met.no weather forecast for the hall.
+- With location allowed, halls are sorted by distance.
+- Switch to the **map view** to see every hall on a Leaflet map with your
+  location.
 
-- **Enable/Disable**: Toggle notifications from the header
-- **Browser Support**: Works with browsers that support the Notification API
-- **Permission Management**: Request notification permissions with user consent
-- **Future Ready**: Infrastructure prepared for availability alerts
+## Hall details
 
-## Hall Details Page 📋
+- Open a hall's info panel or its page (`/hall/<slug>`) for the description,
+  address with Google Maps directions, opening hours, phone and facilities.
+- **Share**: the Web Share API on phones, a copied link on desktop.
+- **Add to calendar**: downloads the next free slot as an `.ics` file.
 
-- **Slide-in Panel**: Click the info icon on any hall card to see full details
-- **Comprehensive Info**:
-  - Full description of facilities
-  - Address with maps link
-  - Opening hours
-  - Contact information
-  - Available resources with quick actions
-- **Mobile Optimized**: Full-screen on mobile, sidebar on desktop
+## Pool map
 
-## Quick Actions ⚡
+- The map button on a hall card or hall page opens a 3D plan of the hall's
+  pools. Each lane or pool part is green when free and raised red when
+  reserved; reserved lanes show when they free up.
+- A time slider shows any hour of the day; tap a lane for its details.
+- A 3D/2D switch; phones open a flat SVG plan that turns to fit the screen.
+- The scene has lane ropes, starting blocks, diving boards, slides,
+  whirlpools, saunas with steam, a café, gym and entrance.
 
-### Share Functionality
+## Kiosk mode
 
-- **Web Share API**: Native sharing on mobile devices
-- **Clipboard Fallback**: Automatic copy-to-clipboard on desktop
-- **Share Details**: Shares hall name, resource, availability status, and booking link
+- A full-screen slideshow of every hall's pool map, one hall every 15 s, with
+  free counts per pool, opening hours, a clock and a QR code for the site.
+- Swimmers, divers, bathers and walkers fill the hall, more of them when the
+  hall is usually busy. After dark the scene turns to night, and outdoor
+  pools get snow or rain from the forecast.
+- Start it with the header button, by adding `?kiosk` to the URL (handy for
+  wall displays), or by leaving a desktop browser idle for 60 s. Any input
+  exits.
 
-### Calendar Export
+## Best options (`/best`)
 
-- **ICS Format**: Standard calendar format compatible with all calendar apps
-- **Next Free Slot**: Export the next available time slot
-- **Auto-download**: Calendar file downloads directly to device
-- **Complete Info**: Includes location coordinates and time details
+- The halls with free pools right now, free practice first.
+- **Carousel**: `?view=carousel&interval=<seconds>` rotates through them,
+  for a wall screen.
+- **Next therapy pool**: the best therapy pool slot starting at least two
+  hours from now.
 
-## Technical Improvements
+## Trends (`/trends`)
 
-- **Leaflet Integration**: Professional mapping with OpenStreetMap tiles
-- **Service Architecture**: Clean separation with dedicated services for:
-  - Notification management (`notification-service.ts`)
-  - Calendar export (`calendar-export.ts`)
-- **TypeScript**: Fully typed for better developer experience
-- **i18n Support**: All new features available in English, Finnish, and Swedish
+- Built from the site's own hourly history (collected every hour by a GitHub
+  Actions job).
+- A heatmap of busyness by hour, best and worst hours, a trend
+  chart and a per-hall breakdown.
 
-## Usage
+## App features
 
-### Maps View
+- **Languages**: Finnish (default), English and Swedish.
+- **Theme**: light and dark, following the system by default.
+- **PWA**: installable, with an install prompt.
+- **Notifications**: toggle browser notifications from the header.
+- **Footer**: the app version, the latest code change (linked to GitHub) and
+  when the site was built.
 
-1. Click the **Map** icon in the header (desktop) or bottom nav (mobile)
-2. Grant location permission if prompted
-3. See your location and all halls on the map
-4. Click markers for hall details and directions
+## Browser support
 
-### Notifications
-
-1. Click the **Bell** icon in the header
-2. Allow notifications when prompted
-3. Toggle on/off anytime from the header
-
-### Hall Details
-
-1. Click the **Info (i)** icon on any hall card
-2. Browse full details and facilities
-3. Use quick actions to share or add to calendar
-4. Click outside or X to close
-
-### Quick Actions
-
-**Share a Hall:**
-
-1. Open hall details
-2. Click **Share** button on any resource
-3. Choose sharing method (mobile) or auto-copy link (desktop)
-
-**Add to Calendar:**
-
-1. Find a resource with available time
-2. Click **Add to Calendar** button
-3. Open downloaded .ics file in your calendar app
-
-## Browser Compatibility
-
-- Maps: All modern browsers
-- Notifications: Chrome, Firefox, Edge, Safari (with permissions)
-- Web Share: Mobile browsers (Chrome, Safari)
-- Calendar Export: All browsers (standard ICS format)
-
-## Future Enhancements
-
-These features provide the foundation for:
-
-- Favorite hall notifications
-- Custom availability alerts
-- Advanced filtering by facility type
-- Historical availability patterns
+- Maps, pool map and calendar export: all modern browsers (the 3D map needs
+  WebGL; the 2D plan works everywhere).
+- Notifications: browsers with the Notification API, after permission.
+- Web Share: mostly mobile browsers; others copy the link instead.
