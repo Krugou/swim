@@ -6,7 +6,9 @@ import { getLayoutBounds, type HallFeature, type HallLayout } from '@/lib/pool-l
 import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { createSceneLife } from '@/components/pool-map/scene-life';
-import { createPoolDetails } from '@/components/pool-map/scene-details';
+import { createPoolDetails, isLanePool } from '@/components/pool-map/scene-details';
+import { createSceneProps } from '@/components/pool-map/scene-props';
+import { cafeTables, gymStations } from '@/components/pool-map/hall-geometry';
 import type { Precipitation } from '@/lib/weather-service';
 import { cn } from '@/lib/utils';
 
@@ -75,6 +77,18 @@ const waterFragmentShader = /* glsl */ `
     float a = sin(vWorld.x * 0.9 + uTime * 1.1) * sin(vWorld.y * 1.6 - uTime * 0.7);
     float b = sin((vWorld.x + vWorld.y) * 0.6 - uTime * 0.9);
     vec3 color = uColor * (0.88 + 0.08 * a + 0.05 * b);
+    // Caustics: bright wavy lines where two drifting wave patterns cross
+    vec2 p = vWorld * 1.7;
+    float w1 = sin(p.x + sin(p.y * 1.3 + uTime * 0.8) * 1.2 + uTime * 0.6);
+    float w2 = sin(p.y * 1.1 + sin(p.x * 0.9 - uTime * 0.7) * 1.3 - uTime * 0.5);
+    float caustic = pow(1.0 - abs(w1 * w2), 10.0);
+    color += vec3(0.75, 0.95, 1.0) * caustic * 0.16;
+    // Sparkles: tiny glints that come and go
+    vec2 cell = floor(vWorld * 2.5);
+    float seed = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float glint = smoothstep(0.985, 1.0, sin(uTime * (1.5 + seed * 2.0) + seed * 40.0));
+    vec2 inCell = fract(vWorld * 2.5) - 0.5;
+    color += vec3(1.0) * glint * smoothstep(0.12, 0.0, length(inCell)) * 0.5;
     gl_FragColor = vec4(color, 1.0);
   }
 `;
@@ -756,10 +770,9 @@ export const PoolMapCanvas = ({
         const seatGeometry = track(new THREE.BoxGeometry(0.42, 0.06, 0.42));
         const backGeometry = track(new THREE.BoxGeometry(0.42, 0.42, 0.05));
         const chairLegGeometry = track(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6));
-        const tables = Math.max(1, Math.floor((w - 1) / 2.4));
-        for (let t = 0; t < tables; t += 1) {
-          const tx = feature.x + 1 + t * 2.4;
-          const tz = feature.y + d - 1.1;
+        for (const [t, table] of cafeTables(feature).entries()) {
+          const tx = table.x;
+          const tz = table.z;
           const top = new THREE.Mesh(tableGeometry, rimFor(TABLE_COLOR));
           top.position.set(tx, 0.8, tz);
           const leg = new THREE.Mesh(legGeometry, rimFor(TOWER_COLOR));
@@ -821,32 +834,24 @@ export const PoolMapCanvas = ({
           scene.add(mesh);
           return mesh;
         };
-        const rows = Math.max(1, Math.floor((d - 0.6) / 2.4));
-        const columns = Math.max(1, Math.floor((w - 0.6) / 1.3));
-        for (let row = 0; row < rows; row += 1) {
-          for (let column = 0; column < columns; column += 1) {
-            const mx = feature.x + 0.8 + column * 1.3;
-            const mz = feature.y + 1.1 + row * 2.4;
-            const type = (column + row) % 3;
-            if (type === 0) {
-              // Treadmill: a low belt with a console on two uprights
-              add(belt, machineMaterial, mx, 0.09, mz);
-              add(upright, metalMaterial, mx - 0.32, 0.6, mz - 0.7);
-              add(upright, metalMaterial, mx + 0.32, 0.6, mz - 0.7);
-              add(consoleGeometry, accentMaterial, mx, 1.2, mz - 0.7).rotation.x = -0.4;
-            } else if (type === 1) {
-              add(machine, machineMaterial, mx, 0.45, mz);
-              add(handle, accentMaterial, mx, 1.0, mz - 0.7);
-            } else {
-              // Bench with a barbell on a rack
-              add(bench, machineMaterial, mx, 0.45, mz + 0.1);
-              add(upright, metalMaterial, mx - 0.3, 0.6, mz - 0.55);
-              add(upright, metalMaterial, mx + 0.3, 0.6, mz - 0.55);
-              add(bar, metalMaterial, mx, 1.15, mz - 0.55).rotation.z = Math.PI / 2;
-              for (const side of [-1, 1]) {
-                add(plate, plateMaterial, mx + side * 0.55, 1.15, mz - 0.55).rotation.z =
-                  Math.PI / 2;
-              }
+        for (const { x: mx, z: mz, type } of gymStations(feature)) {
+          if (type === 'treadmill') {
+            // Treadmill: a low belt with a console on two uprights
+            add(belt, machineMaterial, mx, 0.09, mz);
+            add(upright, metalMaterial, mx - 0.32, 0.6, mz - 0.7);
+            add(upright, metalMaterial, mx + 0.32, 0.6, mz - 0.7);
+            add(consoleGeometry, accentMaterial, mx, 1.2, mz - 0.7).rotation.x = -0.4;
+          } else if (type === 'machine') {
+            add(machine, machineMaterial, mx, 0.45, mz);
+            add(handle, accentMaterial, mx, 1.0, mz - 0.7);
+          } else {
+            // Bench with a barbell on a rack
+            add(bench, machineMaterial, mx, 0.45, mz + 0.1);
+            add(upright, metalMaterial, mx - 0.3, 0.6, mz - 0.55);
+            add(upright, metalMaterial, mx + 0.3, 0.6, mz - 0.55);
+            add(bar, metalMaterial, mx, 1.15, mz - 0.55).rotation.z = Math.PI / 2;
+            for (const side of [-1, 1]) {
+              add(plate, plateMaterial, mx + side * 0.55, 1.15, mz - 0.55).rotation.z = Math.PI / 2;
             }
           }
         }
@@ -941,7 +946,20 @@ export const PoolMapCanvas = ({
       }
     }
 
+    const props = createSceneProps({
+      scene,
+      layout,
+      frame,
+      track,
+      castShadow: is3d,
+      night,
+      waterY: WATER_Y,
+      rimWidth: RIM_WIDTH,
+      isLanePool,
+    });
+
     const life = createSceneLife({
+      seats: props.seats,
       scene,
       layout,
       frame,
@@ -952,6 +970,7 @@ export const PoolMapCanvas = ({
       waterY: WATER_Y,
       rimWidth: RIM_WIDTH,
       roomHeight: ROOM_HEIGHT,
+      rimHeight: RIM_HEIGHT,
     });
 
     const outline = new THREE.LineSegments(
@@ -1071,6 +1090,7 @@ export const PoolMapCanvas = ({
         timeUniform.value = elapsed;
       }
       life.update(reducedMotion ? 0 : elapsed, statesRef.current, perLaneRef.current);
+      props.update(new Date());
       updateOutline();
       renderer.render(scene, camera);
       placeLabels();

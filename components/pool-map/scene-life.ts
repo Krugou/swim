@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { getFeatureRect, type HallLayout } from '@/lib/pool-layouts';
 import type { CellState } from '@/lib/pool-status';
 import type { Precipitation } from '@/lib/weather-service';
+import { cafeTables, findWalkerPaths, gymStations } from '@/components/pool-map/hall-geometry';
+import type { Seat } from '@/components/pool-map/scene-props';
 
 /**
  * Miniature life for the pool map: saunas with rising steam and showers
@@ -58,6 +60,9 @@ export interface SceneLifeOptions {
   waterY: number;
   rimWidth: number;
   roomHeight: number;
+  rimHeight?: number;
+  /** Bench seats from the props, some of which get someone sitting on them. */
+  seats?: Seat[];
 }
 
 export interface SceneLife {
@@ -92,9 +97,6 @@ const pingPong = (t: number) => {
   return phase < 1 ? { at: phase, dir: 1 } : { at: 2 - phase, dir: -1 };
 };
 
-const overlaps = (a: Rect, b: Rect) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
 interface Mover {
   object: THREE.Object3D;
   /** 0 = always shown; higher slots only show when the hall is busier. */
@@ -118,6 +120,8 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     waterY,
     rimWidth,
     roomHeight,
+    rimHeight = 0.35,
+    seats = [],
   } = options;
   const random = seeded(layout.hallName);
   const materials = new Map<string, THREE.MeshStandardMaterial>();
@@ -147,6 +151,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     z: number;
     offset: number;
     size: number;
+    strength: number;
   }[] = [];
   const addSauna = (
     cabinX: number,
@@ -181,6 +186,19 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       scene.add(plank);
     }
     scene.add(shadowed(cabin), door);
+    if (!steam) {
+      // Stove chimney at the back corner of the roof
+      const chimney = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8)),
+        material('#292524'),
+      );
+      chimney.position.set(
+        cabinX + cabinW / 2 - 0.25,
+        roomHeight + SAUNA_HEIGHT + 0.25,
+        cabinZ - cabinD / 2 + 0.25,
+      );
+      scene.add(shadowed(chimney));
+    }
 
     for (let i = 0; i < puffCount; i += 1) {
       const puffMaterial = track(
@@ -203,6 +221,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         offset: (i + phase) / puffCount,
         // A steam sauna leaks thicker steam
         size: steam ? 1.35 : 1,
+        strength: 1,
       });
     }
   };
@@ -304,6 +323,30 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       );
       scene.add(mesh);
       bubbles.push({ mesh, offset: random(), speed: 0.8 + random() * 0.8 });
+    }
+    // Faint steam over the warm water
+    for (let i = 0; i < 4; i += 1) {
+      const puffMaterial = track(
+        new THREE.MeshStandardMaterial({
+          color: STEAM_COLOR,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          roughness: 1,
+        }),
+      );
+      const mesh = new THREE.Mesh(steamGeometry, puffMaterial);
+      scene.add(mesh);
+      puffs.push({
+        mesh,
+        material: puffMaterial,
+        x: feature.x + (random() - 0.5) * feature.r,
+        y: waterY,
+        z: feature.y + (random() - 0.5) * feature.r,
+        offset: i / 4,
+        size: 0.9,
+        strength: 0.35,
+      });
     }
   }
 
@@ -408,7 +451,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         puff.z + p * 0.4,
       );
       puff.mesh.scale.setScalar((0.4 + p * 1.3) * puff.size);
-      puff.material.opacity = 0.85 * (1 - p) * Math.min(1, p * 6);
+      puff.material.opacity = 0.85 * puff.strength * (1 - p) * Math.min(1, p * 6);
     }
     for (const bubble of bubbles) {
       // Swells at the surface, then pops and starts again
@@ -564,30 +607,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
   }
 
   // ---- Walkers on the deck, beside pools where nothing is in the way -----
-  const obstacles: Rect[] = [
-    ...layout.pools.map((p) => ({
-      x: p.x - rimWidth,
-      y: p.y - rimWidth,
-      w: p.w + rimWidth * 2,
-      h: p.h + rimWidth * 2,
-    })),
-    ...(layout.features ?? []).map(getFeatureRect),
-  ];
-  const inside = (r: Rect) =>
-    r.x >= frame.x + 0.3 &&
-    r.y >= frame.y + 0.3 &&
-    r.x + r.w <= frame.x + frame.w - 0.3 &&
-    r.y + r.h <= frame.y + frame.h - 0.3;
-  const paths: { x1: number; x2: number; y: number }[] = [];
-  for (const pool of layout.pools) {
-    for (const y of [pool.y + pool.h + rimWidth + 0.75, pool.y - rimWidth - 0.75]) {
-      const strip = { x: pool.x, y: y - 0.35, w: pool.w, h: 0.7 };
-      if (inside(strip) && !obstacles.some((o) => overlaps(o, strip))) {
-        paths.push({ x1: pool.x + 0.5, x2: pool.x + pool.w - 0.5, y });
-        break;
-      }
-    }
-  }
+  const paths = findWalkerPaths(layout, frame, rimWidth);
 
   // Standing figures face +x; limbs hang down from hip and shoulder pivots
   const legGeometry = track(new THREE.CapsuleGeometry(0.085, 0.42, 4, 8));
@@ -645,12 +665,27 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     head.add(face, hair);
     figure.add(...legs, hips, torso, ...arms, head);
     if (sitting) {
-      // Thighs forward along +x, shins hanging down
+      // Legs forward and down, as on a chair
       for (const leg of legs) {
-        leg.rotation.z = Math.PI / 2;
+        leg.rotation.z = 1.25;
       }
     }
     return { figure, legs, arms, head };
+  };
+  /** Puts a sitting figure's hips at the group's origin, turned by `yaw`. */
+  const seat = (body: Body, yaw: number, scale: number) => {
+    const group = new THREE.Group();
+    body.figure.position.y = -0.62;
+    body.figure.rotation.y = yaw;
+    group.add(body.figure);
+    group.scale.setScalar(scale);
+    shadowed(group);
+    scene.add(group);
+    return group;
+  };
+  const casual = () => {
+    const outfit = pick(OUTFIT_COLORS, random);
+    return makePerson(random() < 0.5 ? outfit : pick(SKIN_COLORS, random), outfit);
   };
 
   const walkers: Mover[] = [];
@@ -716,14 +751,8 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     head.add(visor);
     figure.add(tube);
     // Facing +z (out from the chair back), sitting on the seat
-    const seated = new THREE.Group();
-    figure.rotation.y = -Math.PI / 2;
-    figure.position.y = -0.62;
-    seated.add(figure);
-    seated.scale.setScalar(FIGURE_SCALE * 0.75);
-    shadowed(seated);
+    const seated = seat({ figure, legs: [], arms, head }, -Math.PI / 2, FIGURE_SCALE * 0.75);
     seated.position.set(feature.x + (feature.w ?? 1) / 2, 1.65, feature.y + 0.3);
-    scene.add(seated);
     const look = random() * Math.PI * 2;
     walkers.push({
       slot: -1,
@@ -731,6 +760,370 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       update: (elapsed) => {
         seated.rotation.y = Math.sin(elapsed * 0.4 + look) * 0.6;
         head.rotation.y = Math.sin(elapsed * 0.9 + look) * 0.5;
+      },
+    });
+  }
+
+  // ---- Splash rings where divers and sliders hit the water ----------------
+  const ringGeometry = track(new THREE.RingGeometry(0.75, 1, 24));
+  const makeSplash = () => {
+    const ringMaterial = track(
+      new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    const column = new THREE.Mesh(splashGeometry, splashMaterial);
+    ring.visible = false;
+    column.visible = false;
+    scene.add(ring, column);
+    /** Shows the splash `p` (0–1) of the way through, or hides it. */
+    return (x: number, z: number, p: number | null) => {
+      ring.visible = p !== null;
+      column.visible = p !== null && p < 0.5;
+      if (p === null) {
+        return;
+      }
+      ring.position.set(x, waterY + 0.03, z);
+      ring.scale.setScalar(0.3 + p * 1.6);
+      ringMaterial.opacity = 0.9 * (1 - p);
+      column.position.set(x, waterY + 0.2 + p * 0.6, z);
+      column.scale.set(1.4 - p, 2.5 * (1 - p * 2), 1.4 - p);
+    };
+  };
+
+  // ---- Divers: walk to the end of the board, jump, dive and splash --------
+  const DIVE_CYCLE = 7.5;
+  const DIVER_SCALE = FIGURE_SCALE * 0.75;
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'divingBoard') {
+      continue;
+    }
+    const w = feature.w ?? 4;
+    const d = feature.h ?? 0.6;
+    const platform = d > 1;
+    const towerW = Math.min(1.8, w * 0.3);
+    const top = (feature.elevation ?? 1) + rimHeight + (platform ? 0.25 : 0.12);
+    const z = feature.y + d / 2;
+    const startX = feature.x + w - towerW / 2;
+    const tipX = feature.x + 0.35;
+    const body = casual();
+    const diver = new THREE.Group();
+    diver.rotation.y = Math.PI;
+    diver.scale.setScalar(DIVER_SCALE);
+    const pitch = new THREE.Group();
+    pitch.position.y = 0.75;
+    body.figure.position.y = -0.75;
+    pitch.add(body.figure);
+    diver.add(pitch);
+    shadowed(diver);
+    scene.add(diver);
+    const splash = makeSplash();
+    const offset = random() * DIVE_CYCLE;
+    // Jump up at 3 m/s and fall to the water
+    const v0 = 3;
+    const drop = top - waterY;
+    const flight = (v0 + Math.sqrt(v0 * v0 + 19.6 * drop)) / 9.8;
+    let entryX = tipX - 1.4;
+    walkers.push({
+      slot: -1,
+      object: diver,
+      update: (elapsed) => {
+        const t = (elapsed + offset) % DIVE_CYCLE;
+        const [legL, legR] = body.legs;
+        const [armL, armR] = body.arms;
+        diver.visible = true;
+        pitch.rotation.z = 0;
+        if (t < 2.5) {
+          // Walk out along the board
+          const swing = Math.sin(t * 8);
+          diver.position.set(startX + (tipX - startX) * (t / 2.5), top + Math.abs(swing) * 0.03, z);
+          legL?.rotation.set(0, 0, swing * 0.5);
+          legR?.rotation.set(0, 0, -swing * 0.5);
+          armL?.rotation.set(0.12, 0, -swing * 0.4);
+          armR?.rotation.set(-0.12, 0, swing * 0.4);
+          splash(0, 0, null);
+        } else if (t < 3.1) {
+          // Arms up, ready
+          const k = (t - 2.5) / 0.6;
+          diver.position.set(tipX, top, z);
+          legL?.rotation.set(0, 0, 0);
+          legR?.rotation.set(0, 0, 0);
+          armL?.rotation.set(0.12, 0, Math.PI * k);
+          armR?.rotation.set(-0.12, 0, Math.PI * k);
+        } else if (t < 3.1 + flight) {
+          // In the air: up, over and head first into the water
+          const f = t - 3.1;
+          const k = f / flight;
+          entryX = tipX - 1.4;
+          diver.position.set(tipX - 1.4 * k, top + v0 * f - 4.9 * f * f, z);
+          pitch.rotation.z = -Math.PI * 0.95 * Math.min(1, k * 1.15);
+          armL?.rotation.set(0, 0, Math.PI);
+          armR?.rotation.set(0, 0, Math.PI);
+        } else {
+          diver.visible = false;
+          const p = (t - 3.1 - flight) / 1.3;
+          splash(entryX, z, p < 1 ? p : null);
+        }
+      },
+    });
+  }
+
+  // ---- Someone going down the slide ---------------------------------------
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'slide') {
+      continue;
+    }
+    const w = feature.w ?? 1;
+    const h = feature.h ?? 3;
+    const x = feature.x + w / 2;
+    const body = makePerson(pick(OUTFIT_COLORS, random), pick(OUTFIT_COLORS, random), true);
+    // Legs straight out along the chute
+    for (const leg of body.legs) {
+      leg.rotation.z = Math.PI / 2;
+    }
+    const slider = seat(body, -Math.PI / 2, FIGURE_SCALE * 0.55);
+    const splash = makeSplash();
+    const offset = random() * 5;
+    const topZ = feature.y + 0.45;
+    walkers.push({
+      slot: 0,
+      object: slider,
+      update: (elapsed) => {
+        const t = (elapsed + offset) % 5;
+        const [armL, armR] = body.arms;
+        if (t < 2.2) {
+          // Sit at the top, then whoosh down faster and faster
+          const s = t < 0.8 ? 0 : ((t - 0.8) / 1.4) ** 2;
+          slider.visible = true;
+          slider.position.set(x, 1.62 - s * 1.4, topZ + s * h);
+          slider.rotation.x = s > 0 ? Math.atan2(1.4, h) : 0;
+          armL?.rotation.set(0.6, 0, Math.PI * 0.85);
+          armR?.rotation.set(-0.6, 0, Math.PI * 0.85);
+          splash(0, 0, null);
+        } else {
+          slider.visible = false;
+          const p = (t - 2.2) / 1.3;
+          splash(x, feature.y + h + 1, p < 1 ? p : null);
+        }
+      },
+    });
+  }
+
+  // ---- Bathers relaxing in whirlpools, arms along the edge ----------------
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'whirlpool' || feature.r === undefined) {
+      continue;
+    }
+    const r = feature.r;
+    for (let i = 0; i < MAX_PER_LANE; i += 1) {
+      const angle = (i / MAX_PER_LANE) * Math.PI * 2 + random();
+      const body = casual();
+      const [armL, armR] = body.arms;
+      armL?.rotation.set(1.2, 0, -0.3);
+      armR?.rotation.set(-1.2, 0, -0.3);
+      const scale = FIGURE_SCALE * 0.65;
+      const bather = seat(body, Math.PI - angle, scale);
+      const bob = random() * Math.PI * 2;
+      walkers.push({
+        slot: i,
+        object: bather,
+        update: (elapsed) => {
+          bather.position.set(
+            feature.x + Math.cos(angle) * (r - 0.55),
+            waterY - 0.25 * scale + Math.sin(elapsed * 1.5 + bob) * 0.03,
+            feature.y + Math.sin(angle) * (r - 0.55),
+          );
+          body.head.rotation.y = Math.sin(elapsed * 0.3 + bob) * 0.5;
+        },
+      });
+    }
+  }
+
+  // ---- A brave dipper in each cold pool, hugging themselves ---------------
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'coldPool') {
+      continue;
+    }
+    const rect = getFeatureRect(feature);
+    const body = casual();
+    const [armL, armR] = body.arms;
+    armL?.rotation.set(-0.5, 0, 1.4);
+    armR?.rotation.set(0.5, 0, 1.4);
+    const scale = FIGURE_SCALE * 0.7;
+    body.figure.scale.setScalar(scale);
+    shadowed(body.figure);
+    scene.add(body.figure);
+    walkers.push({
+      slot: 1,
+      object: body.figure,
+      update: (elapsed) => {
+        body.figure.position.set(rect.x + rect.w / 2, waterY - 0.95 * scale, rect.y + rect.h / 2);
+        // Shivering
+        body.figure.rotation.y = Math.PI / 2 + Math.sin(elapsed * 40) * 0.03;
+      },
+    });
+  }
+
+  // ---- Kids splashing about in the kids' pools ----------------------------
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'kidsPool') {
+      continue;
+    }
+    const rect = getFeatureRect(feature);
+    const cx = rect.x + rect.w / 2;
+    const cz = rect.y + rect.h / 2;
+    const radius = Math.max(1.2, Math.min(rect.w, rect.h) / 2 - 0.8);
+    for (let i = 0; i < MAX_PER_LANE; i += 1) {
+      const body = makePerson(pick(CAP_COLORS, random), pick(CAP_COLORS, random));
+      const scale = FIGURE_SCALE * 0.5;
+      body.figure.scale.setScalar(scale);
+      shadowed(body.figure);
+      scene.add(body.figure);
+      const phase = random() * Math.PI * 2;
+      const speed = (0.15 + random() * 0.15) * (random() < 0.5 ? 1 : -1);
+      const [armL, armR] = body.arms;
+      walkers.push({
+        slot: i,
+        object: body.figure,
+        update: (elapsed) => {
+          const a = elapsed * speed + phase + (i * Math.PI * 2) / MAX_PER_LANE;
+          body.figure.position.set(
+            cx + Math.cos(a) * radius,
+            waterY - 0.45 * scale + Math.abs(Math.sin(elapsed * 5 + phase)) * 0.08,
+            cz + Math.sin(a) * radius * (rect.h / Math.max(rect.w, rect.h)),
+          );
+          body.figure.rotation.y = -a - (speed > 0 ? Math.PI / 2 : -Math.PI / 2);
+          // Slapping the water
+          const flap = Math.sin(elapsed * 9 + phase);
+          armL?.rotation.set(0.5, 0, Math.PI / 2 + flap * 0.6);
+          armR?.rotation.set(-0.5, 0, Math.PI / 2 - flap * 0.6);
+        },
+      });
+    }
+  }
+
+  // ---- Gym: runners on treadmills and someone on each weight machine -----
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'gym') {
+      continue;
+    }
+    for (const [i, station] of gymStations(feature).entries()) {
+      if (station.type === 'bench') {
+        continue;
+      }
+      const body = makePerson(pick(OUTFIT_COLORS, random), '#1e293b');
+      const person = new THREE.Group();
+      person.add(body.figure);
+      // Facing -z, towards the console or the machine
+      person.rotation.y = Math.PI / 2;
+      person.scale.setScalar(FIGURE_SCALE * 0.6);
+      shadowed(person);
+      scene.add(person);
+      const phase = random() * Math.PI * 2;
+      const [legL, legR] = body.legs;
+      const [armL, armR] = body.arms;
+      const running = station.type === 'treadmill';
+      person.position.set(station.x, running ? 0.18 : 0.08, station.z + (running ? 0.2 : 1.1));
+      walkers.push({
+        slot: i % MAX_PER_LANE,
+        object: person,
+        update: (elapsed) => {
+          if (running) {
+            const swing = Math.sin(elapsed * 11 + phase);
+            person.position.y = 0.18 + Math.abs(swing) * 0.05;
+            legL?.rotation.set(0, 0, swing * 0.8);
+            legR?.rotation.set(0, 0, -swing * 0.8);
+            armL?.rotation.set(0.12, 0, -swing * 0.7 + 0.4);
+            armR?.rotation.set(-0.12, 0, swing * 0.7 + 0.4);
+          } else {
+            // Pulling a bar down from overhead
+            const pull = (Math.sin(elapsed * 2.2 + phase) + 1) / 2;
+            armL?.rotation.set(0.3, 0, Math.PI * (0.95 - pull * 0.35));
+            armR?.rotation.set(-0.3, 0, Math.PI * (0.95 - pull * 0.35));
+          }
+        },
+      });
+    }
+  }
+
+  // ---- Café customers sipping coffee --------------------------------------
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'cafe') {
+      continue;
+    }
+    for (const table of cafeTables(feature)) {
+      for (const chair of table.chairs) {
+        if (random() < 0.4) {
+          continue;
+        }
+        const body = makePerson(pick(OUTFIT_COLORS, random), '#334155', true);
+        const guest = seat(body, chair.facing, FIGURE_SCALE * 0.55);
+        guest.position.set(chair.x, 0.5, chair.z);
+        const phase = random() * Math.PI * 2;
+        const [, armR] = body.arms;
+        walkers.push({
+          slot: Math.floor(random() * MAX_PER_LANE),
+          object: guest,
+          update: (elapsed) => {
+            // Lifts the cup now and then
+            const sip = Math.max(0, Math.sin(elapsed * 0.7 + phase)) ** 4;
+            armR?.rotation.set(-0.3, 0, 1.2 + sip * 1.2);
+            body.head.rotation.y = Math.sin(elapsed * 0.4 + phase) * 0.4;
+          },
+        });
+      }
+    }
+  }
+
+  // ---- People resting on the benches ---------------------------------------
+  for (const benchSeat of seats) {
+    if (random() < 0.45) {
+      continue;
+    }
+    const body = makePerson(pick(OUTFIT_COLORS, random), pick(OUTFIT_COLORS, random), true);
+    const [armL, armR] = body.arms;
+    armL?.rotation.set(0.2, 0, 0.5);
+    armR?.rotation.set(-0.2, 0, 0.5);
+    const sitter = seat(body, benchSeat.facing, FIGURE_SCALE * 0.75);
+    sitter.position.set(benchSeat.x, benchSeat.y, benchSeat.z);
+    const phase = random() * Math.PI * 2;
+    walkers.push({
+      slot: Math.floor(random() * MAX_PER_LANE),
+      object: sitter,
+      update: (elapsed) => {
+        body.head.rotation.y = Math.sin(elapsed * 0.35 + phase) * 0.7;
+      },
+    });
+  }
+
+  // ---- Someone sitting on the edge of the smaller pools, feet in the water -
+  for (const pool of layout.pools) {
+    if (pool.w >= 20 && pool.cells.length >= 3) {
+      continue;
+    }
+    const body = casual();
+    const [legL, legR] = body.legs;
+    const [armL, armR] = body.arms;
+    armL?.rotation.set(0.2, 0, -0.5);
+    armR?.rotation.set(-0.2, 0, -0.5);
+    // Facing -z, over the water
+    const sitter = seat(body, Math.PI / 2, FIGURE_SCALE * 0.7);
+    sitter.position.set(pool.x + pool.w * 0.6, rimHeight, pool.y + pool.h + rimWidth * 0.4);
+    const phase = random() * Math.PI * 2;
+    walkers.push({
+      slot: 1,
+      object: sitter,
+      update: (elapsed) => {
+        // Legs dangle into the water and kick lazily
+        const kick = Math.sin(elapsed * 2.5 + phase) * 0.3;
+        legL?.rotation.set(0, 0, 0.6 + kick);
+        legR?.rotation.set(0, 0, 0.6 - kick);
       },
     });
   }

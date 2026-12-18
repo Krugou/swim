@@ -48,9 +48,11 @@ const rowsOf = (pool: PoolArea): Row[] => {
   return [...rows.values()].sort((a, b) => a.y - b.y);
 };
 
-/** A pool split into proper swimming lanes, long enough for blocks and flags. */
-const isLanePool = (pool: PoolArea, rows: Row[]) =>
+const hasLanes = (pool: PoolArea, rows: Row[]) =>
   pool.w >= 20 && rows.length >= 3 && rows.every((row) => row.h >= 2 && row.h <= 3);
+
+/** A pool split into proper swimming lanes (blocks, flags and a pace clock). */
+export const isLanePool = (pool: PoolArea) => hasLanes(pool, rowsOf(pool));
 
 export const createPoolDetails = (options: PoolDetailsOptions) => {
   const { scene, track, castShadow, waterY, rimWidth, rimHeight } = options;
@@ -229,7 +231,7 @@ export const createPoolDetails = (options: PoolDetailsOptions) => {
         addLadder(pool.x + pool.w - 1.4, pool.y - rimWidth / 2, -1);
         addLadder(pool.x + 1.4, pool.y + pool.h + rimWidth / 2, 1);
       }
-      if (isLanePool(pool, rows)) {
+      if (hasLanes(pool, rows)) {
         addLaneLines(pool, rows);
         addBlocks(pool, rows);
         addFlags(pool);
