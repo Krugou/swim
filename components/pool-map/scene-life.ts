@@ -281,6 +281,68 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     swirls.push(group);
   }
 
+  // ---- Whirlpools: bubbles that rise and pop all over the water -----------
+  const bubbleGeometry = track(new THREE.SphereGeometry(0.12, 8, 6));
+  const bubbleMaterial = track(
+    new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }),
+  );
+  const bubbles: { mesh: THREE.Mesh; offset: number; speed: number }[] = [];
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'whirlpool' || feature.r === undefined) {
+      continue;
+    }
+    for (let i = 0; i < 14; i += 1) {
+      const angle = random() * Math.PI * 2;
+      const distance = Math.sqrt(random()) * feature.r * 0.85;
+      const mesh = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
+      mesh.position.set(
+        feature.x + Math.cos(angle) * distance,
+        waterY + 0.02,
+        feature.y + Math.sin(angle) * distance,
+      );
+      scene.add(mesh);
+      bubbles.push({ mesh, offset: random(), speed: 0.8 + random() * 0.8 });
+    }
+  }
+
+  // ---- Kids' pools: a mushroom fountain with water falling from its cap ---
+  const fountainDrops: { mesh: THREE.Mesh; angle: number; offset: number; x: number; z: number }[] =
+    [];
+  for (const feature of layout.features ?? []) {
+    if (feature.kind !== 'kidsPool') {
+      continue;
+    }
+    const rect = getFeatureRect(feature);
+    const fx = rect.x + rect.w / 2;
+    const fz = rect.y + rect.h / 2;
+    const stem = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.12, 0.16, 1.1, 10)),
+      material('#f8fafc'),
+    );
+    stem.position.set(fx, waterY + 0.55, fz);
+    const cap = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+      material('#ef4444'),
+    );
+    cap.position.set(fx, waterY + 1.05, fz);
+    scene.add(shadowed(stem), shadowed(cap));
+    // White spots on the cap
+    const spotGeometry = track(new THREE.SphereGeometry(0.09, 8, 6));
+    for (let spot = 0; spot < 5; spot += 1) {
+      const dot = new THREE.Mesh(spotGeometry, material('#ffffff'));
+      const a = (spot / 5) * Math.PI * 2;
+      dot.position.set(fx + Math.cos(a) * 0.42, waterY + 1.05 + 0.55, fz + Math.sin(a) * 0.42);
+      dot.scale.set(1, 0.45, 1);
+      scene.add(dot);
+    }
+    for (let i = 0; i < 16; i += 1) {
+      const mesh = new THREE.Mesh(dropGeometry, dropMaterial);
+      mesh.scale.set(1, 2.2, 1);
+      scene.add(mesh);
+      fountainDrops.push({ mesh, angle: (i / 16) * Math.PI * 2, offset: random(), x: fx, z: fz });
+    }
+  }
+
   // ---- Snow or rain over outdoor pools ------------------------------------
   const FALL_TOP = 7;
   const falls: { points: THREE.Points; base: Float32Array; speed: number; drift: number }[] = [];
@@ -345,6 +407,22 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
       );
       puff.mesh.scale.setScalar((0.4 + p * 1.3) * puff.size);
       puff.material.opacity = 0.85 * (1 - p) * Math.min(1, p * 6);
+    }
+    for (const bubble of bubbles) {
+      // Swells at the surface, then pops and starts again
+      const p = (elapsed * bubble.speed + bubble.offset) % 1;
+      bubble.mesh.scale.set(0.4 + p, 0.5 + p * 0.4, 0.4 + p);
+      bubble.mesh.visible = p < 0.92;
+    }
+    for (const drop of fountainDrops) {
+      // Falls off the cap's edge in an arc down to the water
+      const p = (elapsed * 1.2 + drop.offset) % 1;
+      const out = 0.7 + p * 0.35;
+      drop.mesh.position.set(
+        drop.x + Math.cos(drop.angle) * out,
+        waterY + 1.05 - p * p * 1.05,
+        drop.z + Math.sin(drop.angle) * out,
+      );
     }
     for (const drop of drops) {
       // Falls from the shower head to the floor, then starts again

@@ -6,6 +6,7 @@ import { getLayoutBounds, type HallFeature, type HallLayout } from '@/lib/pool-l
 import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { createSceneLife } from '@/components/pool-map/scene-life';
+import { createPoolDetails } from '@/components/pool-map/scene-details';
 import type { Precipitation } from '@/lib/weather-service';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +22,12 @@ export type PoolMapView = '2d' | '3d';
 const DECK_COLOR = '#d7dee6';
 const RIM_COLOR = '#f8fafc';
 const WATER_COLOR = '#0e7cc2';
-const ROPE_COLOR = '#f1f5f9';
+const DECK_GROUT_COLOR = '#c3ccd6';
+const METAL_COLOR = '#cbd5e1';
+const ROOF_TRIM_COLOR = '#e2e8f0';
+const DOOR_COLOR = '#334155';
+const CHAIR_SEAT_COLOR = '#0f766e';
+const PLATE_COLOR = '#0f172a';
 const BRIDGE_COLOR = '#475569';
 const SELECTED_COLOR = '#facc15';
 const WHIRLPOOL_COLOR = '#38bdf8';
@@ -284,9 +290,33 @@ export const PoolMapCanvas = ({
     sun.shadow.mapSize.set(2048, 2048);
     scene.add(sun, sun.target);
 
-    // Deck under everything
+    // Deck under everything, tiled in 2 m squares
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = 64;
+    tileCanvas.height = 64;
+    const tileContext = tileCanvas.getContext('2d');
+    if (tileContext) {
+      tileContext.fillStyle = DECK_COLOR;
+      tileContext.fillRect(0, 0, 64, 64);
+      tileContext.strokeStyle = DECK_GROUT_COLOR;
+      tileContext.lineWidth = 2;
+      tileContext.strokeRect(1, 1, 62, 62);
+      tileContext.lineWidth = 1;
+      tileContext.beginPath();
+      tileContext.moveTo(32, 0);
+      tileContext.lineTo(32, 64);
+      tileContext.moveTo(0, 32);
+      tileContext.lineTo(64, 32);
+      tileContext.stroke();
+    }
+    const deckTexture = track(new THREE.CanvasTexture(tileCanvas));
+    deckTexture.colorSpace = THREE.SRGBColorSpace;
+    deckTexture.wrapS = THREE.RepeatWrapping;
+    deckTexture.wrapT = THREE.RepeatWrapping;
+    deckTexture.repeat.set(frame.w / 2, frame.h / 2);
+    deckTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const deckMaterial = track(
-      new THREE.MeshStandardMaterial({ color: DECK_COLOR, roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: deckTexture, roughness: 0.9 }),
     );
     const deck = box(frame.w, 0.4, frame.h, deckMaterial);
     deck.position.set(cx, -0.2, cz);
@@ -295,9 +325,35 @@ export const PoolMapCanvas = ({
     scene.add(deck);
 
     const rimMaterial = track(new THREE.MeshStandardMaterial({ color: RIM_COLOR, roughness: 0.6 }));
-    const ropeMaterial = track(
-      new THREE.MeshStandardMaterial({ color: ROPE_COLOR, roughness: 0.4 }),
+    const metalMaterial = track(
+      new THREE.MeshStandardMaterial({ color: METAL_COLOR, metalness: 0.8, roughness: 0.25 }),
     );
+    const poolDetails = createPoolDetails({
+      scene,
+      track,
+      castShadow: is3d,
+      waterY: WATER_Y,
+      rimWidth: RIM_WIDTH,
+      rimHeight: RIM_HEIGHT,
+    });
+    /** Adds a box of size w×h×d centred at x, y, z. */
+    const addBox = (
+      w: number,
+      h: number,
+      d: number,
+      material: THREE.Material,
+      x: number,
+      y: number,
+      z: number,
+      shadow = is3d,
+    ) => {
+      const mesh = box(w, h, d, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = shadow;
+      track(mesh.geometry);
+      scene.add(mesh);
+      return mesh;
+    };
     const bridgeMaterial = track(
       new THREE.MeshStandardMaterial({ color: BRIDGE_COLOR, roughness: 0.7 }),
     );
@@ -394,16 +450,8 @@ export const PoolMapCanvas = ({
         scene.add(mesh);
       }
 
-      // Lane ropes between rows of cells
-      const rowEdges = new Set(
-        pool.cells.map((c) => c.y + c.h).filter((edge) => edge < pool.y + pool.h - 0.01),
-      );
-      for (const edge of rowEdges) {
-        const rope = box(pool.w, 0.14, 0.14, ropeMaterial);
-        rope.position.set(pool.x + pool.w / 2, WATER_Y + 0.07, edge);
-        track(rope.geometry);
-        scene.add(rope);
-      }
+      // Lane ropes with floats, lane lines, blocks, flags, ladders, grating
+      poolDetails.addPool(pool);
 
       for (const divider of pool.dividers ?? []) {
         // A divider across part of the pool stops at the lane rope; a full one
@@ -497,14 +545,54 @@ export const PoolMapCanvas = ({
         // A short tower at the back and a chute sloping down towards the pool
         const tower = box(w, 1.6, 0.8, slideMaterial);
         tower.position.set(feature.x + w / 2, 0.8, feature.y + 0.4);
+        tower.castShadow = is3d;
+        track(tower.geometry);
+        scene.add(tower);
+        // Railing round the top of the tower
+        const railY = 1.6 + 0.45;
+        for (const px of [0.05, w - 0.05]) {
+          addBox(0.06, 0.9, 0.06, metalMaterial, feature.x + px, 1.6 + 0.45, feature.y + 0.05);
+        }
+        addBox(w, 0.06, 0.06, metalMaterial, feature.x + w / 2, railY + 0.42, feature.y + 0.05);
+        for (const px of [0.05, w - 0.05]) {
+          addBox(0.06, 0.06, 0.8, metalMaterial, feature.x + px, railY + 0.42, feature.y + 0.4);
+        }
+        // Chute with raised sides, sloping down towards the pool
         const length = Math.hypot(h, 1.4);
-        const chute = box(w * 0.8, 0.15, length, slideMaterial);
+        const chute = new THREE.Group();
         chute.position.set(feature.x + w / 2, 0.85, feature.y + h / 2 + 0.4);
         chute.rotation.x = Math.atan2(1.4, h);
-        for (const part of [tower, chute]) {
-          part.castShadow = is3d;
-          track(part.geometry);
-          scene.add(part);
+        const bed = box(w * 0.8, 0.15, length, slideMaterial);
+        bed.castShadow = is3d;
+        track(bed.geometry);
+        chute.add(bed);
+        for (const side of [-1, 1]) {
+          const wall = box(0.08, 0.35, length, slideMaterial);
+          wall.position.set((side * w * 0.8) / 2, 0.15, 0);
+          wall.castShadow = is3d;
+          track(wall.geometry);
+          chute.add(wall);
+        }
+        // Water running down the chute
+        const stream = new THREE.Mesh(
+          track(new THREE.PlaneGeometry(w * 0.6, length)),
+          waterMaterial,
+        );
+        stream.rotation.x = -Math.PI / 2;
+        stream.position.y = 0.08;
+        chute.add(stream);
+        scene.add(chute);
+        // Steps up the side of the tower
+        for (let step = 0; step < 5; step += 1) {
+          addBox(
+            0.5,
+            0.08,
+            0.3,
+            rimFor(TOWER_COLOR),
+            feature.x + w + 0.25,
+            0.3 + step * 0.3,
+            feature.y + 0.8 + (4 - step) * 0.3,
+          );
         }
       } else if (feature.kind === 'room') {
         // Changing rooms, showers etc.: a low block with the label on top
@@ -516,6 +604,32 @@ export const PoolMapCanvas = ({
         room.receiveShadow = true;
         track(room.geometry);
         scene.add(room);
+        // Light trim round the roof edge
+        const trim = rimFor(ROOF_TRIM_COLOR);
+        const trimY = ROOM_HEIGHT + 0.06;
+        addBox(w + 0.06, 0.12, 0.12, trim, feature.x + w / 2, trimY, feature.y + 0.03, false);
+        addBox(w + 0.06, 0.12, 0.12, trim, feature.x + w / 2, trimY, feature.y + d - 0.03, false);
+        addBox(0.12, 0.12, d, trim, feature.x + 0.03, trimY, feature.y + d / 2, false);
+        addBox(0.12, 0.12, d, trim, feature.x + w - 0.03, trimY, feature.y + d / 2, false);
+        // Doors on every side, so they show whichever way the room faces
+        const doorMaterial = rimFor(DOOR_COLOR);
+        const doors = Math.max(1, Math.min(3, Math.floor(w / 4)));
+        for (let i = 0; i < doors; i += 1) {
+          const dx = feature.x + (w * (i + 1)) / (doors + 1);
+          addBox(0.9, 1.05, 0.04, doorMaterial, dx, 0.525, feature.y + d + 0.02, false);
+          addBox(0.9, 1.05, 0.04, doorMaterial, dx, 0.525, feature.y - 0.02, false);
+        }
+        addBox(0.04, 1.05, 0.9, doorMaterial, feature.x - 0.02, 0.525, feature.y + d / 2, false);
+        addBox(
+          0.04,
+          1.05,
+          0.9,
+          doorMaterial,
+          feature.x + w + 0.02,
+          0.525,
+          feature.y + d / 2,
+          false,
+        );
       } else if (feature.kind === 'lifeguard') {
         // A tall white chair; the lifeguard on it is drawn with the people
         const w = feature.w ?? 1;
@@ -559,6 +673,44 @@ export const PoolMapCanvas = ({
           track(part.geometry);
           scene.add(part);
         }
+        // Ladder up the back of the tower
+        const backX = feature.x + w + 0.12;
+        const ladderTop = height + 0.9;
+        for (const dz of [-0.25, 0.25]) {
+          addBox(
+            0.06,
+            ladderTop,
+            0.06,
+            metalMaterial,
+            backX,
+            ladderTop / 2,
+            feature.y + d / 2 + dz,
+          );
+        }
+        for (let rung = 0.3; rung < height; rung += 0.35) {
+          addBox(0.05, 0.05, 0.5, metalMaterial, backX, rung, feature.y + d / 2, false);
+        }
+        // Handrails along both sides above the tower
+        const railLength = towerW + 0.3;
+        const railX = feature.x + w - railLength / 2;
+        for (const z of [feature.y - 0.05, feature.y + d + 0.05]) {
+          addBox(railLength, 0.05, 0.05, metalMaterial, railX, height + 0.9, z);
+          for (const px of [railX - railLength / 2 + 0.05, railX + railLength / 2 - 0.05]) {
+            addBox(0.05, 0.9, 0.05, metalMaterial, px, height + 0.45, z, false);
+          }
+        }
+        if (!platform) {
+          // Fulcrum under a springboard
+          addBox(
+            0.3,
+            0.2,
+            d * 0.9,
+            rimFor(TOWER_COLOR),
+            feature.x + w - towerW - 0.6,
+            height - 0.1,
+            feature.y + d / 2,
+          );
+        }
       } else if (feature.kind === 'cafe') {
         // Wooden floor with a counter and a few round tables
         const w = feature.w ?? 4;
@@ -568,13 +720,42 @@ export const PoolMapCanvas = ({
         floor.receiveShadow = true;
         track(floor.geometry);
         scene.add(floor);
-        const counter = box(Math.min(5, w * 0.4), 1, 0.7, rimFor(TOWER_COLOR));
-        counter.position.set(feature.x + w - Math.min(5, w * 0.4) / 2 - 0.4, 0.5, feature.y + 0.6);
-        counter.castShadow = is3d;
-        track(counter.geometry);
-        scene.add(counter);
+        const counterW = Math.min(5, w * 0.4);
+        const counterX = feature.x + w - counterW / 2 - 0.4;
+        addBox(counterW, 1, 0.7, rimFor(TOWER_COLOR), counterX, 0.5, feature.y + 0.6);
+        addBox(
+          counterW + 0.1,
+          0.06,
+          0.8,
+          rimFor(CAFE_FLOOR_COLOR),
+          counterX,
+          1.03,
+          feature.y + 0.6,
+        );
+        // Coffee machine and a display case on the counter
+        addBox(
+          0.5,
+          0.5,
+          0.4,
+          rimFor(PLATE_COLOR),
+          counterX + counterW / 2 - 0.5,
+          1.31,
+          feature.y + 0.5,
+        );
+        const caseMaterial = track(
+          new THREE.MeshStandardMaterial({
+            color: GLASS_COLOR,
+            transparent: true,
+            opacity: 0.5,
+            roughness: 0.1,
+          }),
+        );
+        addBox(1.2, 0.4, 0.5, caseMaterial, counterX - counterW / 4, 1.26, feature.y + 0.6, false);
         const tableGeometry = track(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 16));
         const legGeometry = track(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 6));
+        const seatGeometry = track(new THREE.BoxGeometry(0.42, 0.06, 0.42));
+        const backGeometry = track(new THREE.BoxGeometry(0.42, 0.42, 0.05));
+        const chairLegGeometry = track(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6));
         const tables = Math.max(1, Math.floor((w - 1) / 2.4));
         for (let t = 0; t < tables; t += 1) {
           const tx = feature.x + 1 + t * 2.4;
@@ -585,6 +766,26 @@ export const PoolMapCanvas = ({
           leg.position.set(tx, 0.4, tz);
           top.castShadow = is3d;
           scene.add(top, leg);
+          // A cup on every other table
+          if (t % 2 === 0) {
+            addBox(0.12, 0.12, 0.12, rimFor(CHAIR_COLOR), tx + 0.15, 0.9, tz - 0.1, false);
+          }
+          // Two chairs facing each other across the table
+          for (const side of [-1, 1]) {
+            const chair = new THREE.Group();
+            chair.position.set(tx + side * 0.75, 0, tz);
+            chair.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+            const seat = new THREE.Mesh(seatGeometry, rimFor(CHAIR_SEAT_COLOR));
+            seat.position.y = 0.48;
+            const back = new THREE.Mesh(backGeometry, rimFor(CHAIR_SEAT_COLOR));
+            back.position.set(0, 0.72, -0.2);
+            const chairLeg = new THREE.Mesh(chairLegGeometry, rimFor(TOWER_COLOR));
+            chairLeg.position.y = 0.225;
+            seat.castShadow = is3d;
+            back.castShadow = is3d;
+            chair.add(seat, back, chairLeg);
+            scene.add(chair);
+          }
         }
       } else if (feature.kind === 'gym') {
         // Dark rubber floor with rows of machines and a weight rack
@@ -595,21 +796,83 @@ export const PoolMapCanvas = ({
         floor.receiveShadow = true;
         track(floor.geometry);
         scene.add(floor);
+        // Machines in rows: treadmills, weight machines and benches with a barbell
         const machine = track(new THREE.BoxGeometry(0.7, 0.9, 1.6));
         const handle = track(new THREE.BoxGeometry(0.75, 0.08, 0.1));
+        const belt = track(new THREE.BoxGeometry(0.7, 0.18, 1.6));
+        const consoleGeometry = track(new THREE.BoxGeometry(0.7, 0.3, 0.12));
+        const upright = track(new THREE.BoxGeometry(0.06, 1.2, 0.06));
+        const bench = track(new THREE.BoxGeometry(0.35, 0.12, 1.3));
+        const bar = track(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6));
+        const plate = track(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 14));
+        const machineMaterial = rimFor(GYM_MACHINE_COLOR);
+        const accentMaterial = rimFor(GYM_ACCENT_COLOR);
+        const plateMaterial = rimFor(PLATE_COLOR);
+        const add = (
+          geometry: THREE.BufferGeometry,
+          mat: THREE.Material,
+          x: number,
+          y: number,
+          z: number,
+        ) => {
+          const mesh = new THREE.Mesh(geometry, mat);
+          mesh.position.set(x, y, z);
+          mesh.castShadow = is3d;
+          scene.add(mesh);
+          return mesh;
+        };
         const rows = Math.max(1, Math.floor((d - 0.6) / 2.4));
         const columns = Math.max(1, Math.floor((w - 0.6) / 1.3));
         for (let row = 0; row < rows; row += 1) {
           for (let column = 0; column < columns; column += 1) {
             const mx = feature.x + 0.8 + column * 1.3;
             const mz = feature.y + 1.1 + row * 2.4;
-            const body = new THREE.Mesh(machine, rimFor(GYM_MACHINE_COLOR));
-            body.position.set(mx, 0.45, mz);
-            body.castShadow = is3d;
-            const grip = new THREE.Mesh(handle, rimFor(GYM_ACCENT_COLOR));
-            grip.position.set(mx, 1.0, mz - 0.7);
-            scene.add(body, grip);
+            const type = (column + row) % 3;
+            if (type === 0) {
+              // Treadmill: a low belt with a console on two uprights
+              add(belt, machineMaterial, mx, 0.09, mz);
+              add(upright, metalMaterial, mx - 0.32, 0.6, mz - 0.7);
+              add(upright, metalMaterial, mx + 0.32, 0.6, mz - 0.7);
+              add(consoleGeometry, accentMaterial, mx, 1.2, mz - 0.7).rotation.x = -0.4;
+            } else if (type === 1) {
+              add(machine, machineMaterial, mx, 0.45, mz);
+              add(handle, accentMaterial, mx, 1.0, mz - 0.7);
+            } else {
+              // Bench with a barbell on a rack
+              add(bench, machineMaterial, mx, 0.45, mz + 0.1);
+              add(upright, metalMaterial, mx - 0.3, 0.6, mz - 0.55);
+              add(upright, metalMaterial, mx + 0.3, 0.6, mz - 0.55);
+              add(bar, metalMaterial, mx, 1.15, mz - 0.55).rotation.z = Math.PI / 2;
+              for (const side of [-1, 1]) {
+                add(plate, plateMaterial, mx + side * 0.55, 1.15, mz - 0.55).rotation.z =
+                  Math.PI / 2;
+              }
+            }
           }
+        }
+        // Dumbbell rack along the back wall
+        const rackW = Math.min(4, w - 1);
+        addBox(
+          rackW,
+          0.5,
+          0.4,
+          machineMaterial,
+          feature.x + w - rackW / 2 - 0.4,
+          0.25,
+          feature.y + 0.3,
+        );
+        const bells = Math.floor(rackW / 0.4);
+        for (let i = 0; i < bells; i += 1) {
+          // A short rod lying across the rack
+          const dumbbell = add(
+            plate,
+            i % 2 ? accentMaterial : plateMaterial,
+            feature.x + w - rackW - 0.4 + (i + 0.5) * 0.4,
+            0.58,
+            feature.y + 0.3,
+          );
+          dumbbell.scale.set(0.4, 5, 0.4);
+          dumbbell.rotation.x = Math.PI / 2;
         }
       } else if (feature.kind === 'entrance') {
         // Doorway: a frame with glass doors and a mat in front
