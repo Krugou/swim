@@ -67,6 +67,7 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./out
+          retention-days: 1
 
   deploy:
     if: github.event_name != 'pull_request'
