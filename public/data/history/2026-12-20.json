@@ -7329,6 +7329,355 @@
           }
         }
       }
+    },
+    {
+      "timestamp": "2026-12-20T21:10:29.636Z",
+      "hour": 21,
+      "dayOfWeek": 0,
+      "halls": {
+        "matinkylan-uimahalli": {
+          "resources": {
+            "1428": {
+              "name": "50m, koko allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": true,
+                "9": true,
+                "10": true,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": true,
+                "18": true,
+                "19": true,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            },
+            "1438": {
+              "name": "Kuntosali",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": true,
+                "9": true,
+                "10": true,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": true,
+                "18": true,
+                "19": true,
+                "20": true,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": true
+            },
+            "1443": {
+              "name": "Terapia-allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": true,
+                "10": true,
+                "11": true,
+                "12": false,
+                "13": false,
+                "14": false,
+                "15": false,
+                "16": false,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            }
+          }
+        },
+        "leppavaaran-uimahalli": {
+          "resources": {
+            "1388": {
+              "name": "Iso allas, koko allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": false,
+                "12": false,
+                "13": false,
+                "14": false,
+                "15": false,
+                "16": false,
+                "17": true,
+                "18": true,
+                "19": true,
+                "20": true,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            },
+            "1389": {
+              "name": "Kuntosali",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": true,
+                "10": true,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": true,
+                "18": true,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": true
+            },
+            "1390": {
+              "name": "Maauimala, koko allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": false,
+                "12": false,
+                "13": false,
+                "14": false,
+                "15": false,
+                "16": false,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            },
+            "1413": {
+              "name": "Terapia-allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": true,
+                "9": true,
+                "10": true,
+                "11": false,
+                "12": false,
+                "13": false,
+                "14": false,
+                "15": false,
+                "16": false,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            }
+          }
+        },
+        "espoonlahden-uimahalli": {
+          "resources": {
+            "1356": {
+              "name": "50 m, koko allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": true,
+                "9": true,
+                "10": true,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": true,
+                "18": true,
+                "19": true,
+                "20": true,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            },
+            "1367": {
+              "name": "Kuntosali 1 (yläsali)",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": true
+            },
+            "1373": {
+              "name": "Vapaaharjoittelukuntosali",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": true
+            }
+          }
+        },
+        "keski-espoon-uimahalli": {
+          "resources": {
+            "1374": {
+              "name": "Iso allas, koko allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": true,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            },
+            "1375": {
+              "name": "Kuntosali",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": true
+            },
+            "1383": {
+              "name": "Terapia-allas",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": false,
+                "11": false,
+                "12": false,
+                "13": false,
+                "14": false,
+                "15": true,
+                "16": true,
+                "17": true,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": false
+            }
+          }
+        },
+        "olari-uimahalli": {
+          "resources": {
+            "1444": {
+              "name": "Kuntosali",
+              "hours": {
+                "6": false,
+                "7": false,
+                "8": false,
+                "9": false,
+                "10": true,
+                "11": true,
+                "12": true,
+                "13": true,
+                "14": true,
+                "15": true,
+                "16": true,
+                "17": false,
+                "18": false,
+                "19": false,
+                "20": false,
+                "21": false,
+                "22": false
+              },
+              "hasFreeReservation": true
+            }
+          }
+        }
+      }
     }
   ]
 }
