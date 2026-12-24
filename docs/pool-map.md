@@ -18,9 +18,10 @@ document explains how they are built so they can be redesigned later.
 | `lib/pool-layouts.ts`                   | The floor plans: pools, lanes/parts and the booking resources behind each                     |
 | `lib/pool-status.ts`                    | Turns bookings into a status per cell (`free` / `reserved` / `closed`) and per-pool summaries |
 | `lib/hooks/use-hall-bookings.ts`        | Fetches today's bookings for every resource of one hall or several halls                      |
-| `components/pool-map/PoolMapCanvas.tsx` | three.js scene: water, rims, lane ropes, bridge, cells, camera, labels, picking               |
+| `components/pool-map/PoolMapCanvas.tsx` | three.js scene: lights, rims, lane ropes, bridge, cells, camera, labels, picking              |
 | `components/pool-map/PoolMapSvg.tsx`    | The flat SVG floor plan used for the dialog's 2D view and on phones                           |
-| `components/pool-map/scene-details.ts`  | Static pool details: lane lines, rope floats, starting blocks, flags, ladders, grating        |
+| `components/pool-map/scene-details.ts`  | Static pool details: rope floats, starting blocks, flags, ladders, grating                    |
+| `components/pool-map/scene-water.ts`    | Water shader (depth, tiles, lane lines, caustics) and the pools' glow at night                |
 | `components/pool-map/scene-props.ts`    | Props on the free deck: lights, pace clocks, rescue rings, benches, plants, loungers, signs   |
 | `components/pool-map/scene-life.ts`     | Animated life: steam, showers, bubbles, fountains, weather, and (kiosk) people and swimmers   |
 | `components/pool-map/hall-geometry.ts`  | Shared placement: gym stations, café tables, obstacles, walking paths and free deck space     |
@@ -274,7 +275,7 @@ These constants live in `PoolMapCanvas.tsx`:
   the animated water.
 - Camera: a perspective camera 52° above the horizon. On every resize it backs
   off until the projected corners of the hall fit (`fitCameras`). Kiosk mode
-  sways it ±24° (`autoRotate`) and leaves extra margin for that.
+  sways it ±24° (`autoRotate`) and fits the deck at both ends of the sway.
 - `2d` view: the same scene from straight above with an orthographic camera.
   All cells lie flat, as in the original map.
 - Labels are HTML, positioned each frame by projecting 3D anchor points, so
@@ -285,12 +286,16 @@ These constants live in `PoolMapCanvas.tsx`:
 
 ### Details, props and people
 
-The canvas builds the static scene itself, then adds three layers, each in its
+The canvas builds the static scene itself, then adds four layers, each in its
 own module:
 
-- **`scene-details.ts`** (all views): lane lines on the pool floor, lane ropes
-  with floats that turn red near each end, starting blocks and backstroke flags
-  on lane pools, ladders and rim grating.
+- **`scene-details.ts`** (all views): lane ropes with floats that turn red near
+  each end, starting blocks and backstroke flags on lane pools, ladders and rim
+  grating.
+- **`scene-water.ts`** (all views): the water shader. It follows the view ray
+  below the surface to a tiled basin, which gives depth, pool walls, lane lines
+  and caustics without extra geometry. At night it also adds the glow on the
+  deck around each pool.
 - **`scene-props.ts`** (all views): underwater lights (glowing at night), pace
   clocks, rescue rings, benches, potted plants, kickboards and noodles, light
   poles, a lit entrance sign with turnstiles, and loungers and parasols by

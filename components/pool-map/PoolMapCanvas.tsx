@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { getLayoutBounds, type HallFeature, type HallLayout } from '@/lib/pool-layouts';
 import type { CellState, CellStatus } from '@/lib/pool-status';
 import { STATUS_COLORS } from '@/components/pool-map/status-colors';
 import { createSceneLife } from '@/components/pool-map/scene-life';
-import { createPoolDetails, isLanePool } from '@/components/pool-map/scene-details';
+import { createPoolDetails, isLanePool, laneCount } from '@/components/pool-map/scene-details';
+import { createWater, WATER_COLORS } from '@/components/pool-map/scene-water';
 import { createSceneProps } from '@/components/pool-map/scene-props';
 import { cafeTables, gymStations } from '@/components/pool-map/hall-geometry';
 import type { Precipitation } from '@/lib/weather-service';
@@ -21,10 +23,11 @@ import { cn } from '@/lib/utils';
  */
 export type PoolMapView = '2d' | '3d';
 
-const DECK_COLOR = '#d7dee6';
+const DECK_COLOR = '#c3ced9';
 const RIM_COLOR = '#f8fafc';
-const WATER_COLOR = '#0e7cc2';
-const DECK_GROUT_COLOR = '#c3ccd6';
+const DECK_GROUT_COLOR = '#a3b1bf';
+const PLINTH_COLOR = '#33465c';
+const WARM_LIGHT_COLOR = '#ffc98a';
 const METAL_COLOR = '#cbd5e1';
 const ROOF_TRIM_COLOR = '#e2e8f0';
 const DOOR_COLOR = '#334155';
@@ -32,8 +35,6 @@ const CHAIR_SEAT_COLOR = '#0f766e';
 const PLATE_COLOR = '#0f172a';
 const BRIDGE_COLOR = '#475569';
 const SELECTED_COLOR = '#facc15';
-const WHIRLPOOL_COLOR = '#38bdf8';
-const COLD_POOL_COLOR = '#67e8f9';
 const ROOM_COLOR = '#64748b';
 const ROOM_HEIGHT = 1.4;
 const SLIDE_COLOR = '#dc2626';
@@ -55,43 +56,11 @@ const RIM_WIDTH = 0.45;
 const CELL_GAP = 0.16;
 /** Height of a cell by status: reserved lanes stand out of the water. */
 const CELL_HEIGHT: Record<CellStatus, number> = { free: 0.06, reserved: 1.1, closed: 0.08 };
-const CELL_OPACITY: Record<CellStatus, number> = { free: 0.5, reserved: 0.95, closed: 0.9 };
+const CELL_OPACITY: Record<CellStatus, number> = { free: 0.5, reserved: 0.95, closed: 0.85 };
+/** How far the kiosk camera sways to either side, in radians. */
+const SWAY = 0.42;
 /** Room around the pools in metres; the top leaves space for pool names. */
 const PAD = { top: 3.5, right: 1.5, bottom: 1.5, left: 1.5 };
-
-const waterVertexShader = /* glsl */ `
-  varying vec2 vWorld;
-  void main() {
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    vWorld = world.xz;
-    gl_Position = projectionMatrix * viewMatrix * world;
-  }
-`;
-
-// Water colour with soft moving ripples
-const waterFragmentShader = /* glsl */ `
-  uniform vec3 uColor;
-  uniform float uTime;
-  varying vec2 vWorld;
-  void main() {
-    float a = sin(vWorld.x * 0.9 + uTime * 1.1) * sin(vWorld.y * 1.6 - uTime * 0.7);
-    float b = sin((vWorld.x + vWorld.y) * 0.6 - uTime * 0.9);
-    vec3 color = uColor * (0.88 + 0.08 * a + 0.05 * b);
-    // Caustics: bright wavy lines where two drifting wave patterns cross
-    vec2 p = vWorld * 1.7;
-    float w1 = sin(p.x + sin(p.y * 1.3 + uTime * 0.8) * 1.2 + uTime * 0.6);
-    float w2 = sin(p.y * 1.1 + sin(p.x * 0.9 - uTime * 0.7) * 1.3 - uTime * 0.5);
-    float caustic = pow(1.0 - abs(w1 * w2), 10.0);
-    color += vec3(0.75, 0.95, 1.0) * caustic * 0.16;
-    // Sparkles: tiny glints that come and go
-    vec2 cell = floor(vWorld * 2.5);
-    float seed = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-    float glint = smoothstep(0.985, 1.0, sin(uTime * (1.5 + seed * 2.0) + seed * 40.0));
-    vec2 inCell = fract(vWorld * 2.5) - 0.5;
-    color += vec3(1.0) * glint * smoothstep(0.12, 0.0, length(inCell)) * 0.5;
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
 
 interface PoolMapCanvasProps {
   layout: HallLayout;
@@ -123,6 +92,16 @@ interface CellObject {
   targetHeight: number;
 }
 
+/** Cells glow a little in their own colour, so the status stays clear at night. */
+const CELL_GLOW = 0.22;
+
+const setCellGlow = ({ material }: CellObject, hovered = false) => {
+  material.emissive.copy(material.color).multiplyScalar(CELL_GLOW);
+  if (hovered) {
+    material.emissive.addScalar(0.18);
+  }
+};
+
 /** Colours each cell and sets the height it grows towards. */
 const applyStates = (
   cells: Map<string, CellObject>,
@@ -132,6 +111,7 @@ const applyStates = (
   for (const [cellId, cell] of cells) {
     const status = states[cellId]?.status ?? 'closed';
     cell.material.color.set(STATUS_COLORS[status]);
+    setCellGlow(cell);
     cell.material.opacity = CELL_OPACITY[status];
     cell.targetHeight = view === '3d' ? CELL_HEIGHT[status] : CELL_HEIGHT.free;
   }
@@ -258,7 +238,9 @@ export const PoolMapCanvas = ({
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = is3d;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Neutral keeps the status colours true while softening bright highlights
+    renderer.toneMapping = THREE.NeutralToneMapping;
     const canvas = renderer.domElement;
     Object.assign(canvas.style, {
       width: '100%',
@@ -275,24 +257,33 @@ export const PoolMapCanvas = ({
       return item;
     };
 
+    // Soft reflections of a bright room, so steel, glass and tiles don't look flat
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    scene.environment = track(pmrem.fromScene(room, 0.04)).texture;
+    scene.environmentIntensity = night ? 0.12 : 0.3;
+    room.dispose();
+    pmrem.dispose();
+
     // Light: soft sky light plus a sun that casts shadows from the blocks
     // At night: a dim blue sky and moonlight; the water shader stays bright, so
     // the pools glow like lit pools in a dark hall
     scene.add(
       night
-        ? new THREE.HemisphereLight(0x8aa2d8, 0x0b1220, is3d ? 0.75 : 1.3)
-        : new THREE.HemisphereLight(0xffffff, 0x3b4a5c, is3d ? 1.6 : 2.6),
+        ? new THREE.HemisphereLight(0x8aa2d8, 0x0b1220, is3d ? 0.6 : 1.3)
+        : new THREE.HemisphereLight(0xffffff, 0x5b6b7d, is3d ? 0.8 : 2),
     );
     const sun = new THREE.DirectionalLight(
-      night ? 0xa8bcff : 0xffffff,
-      (is3d ? 1.6 : 0.6) * (night ? 0.35 : 1),
+      night ? 0xa8bcff : 0xfff1dc,
+      (is3d ? 2.4 : 0.6) * (night ? 0.3 : 1),
     );
     const cx = frame.x + frame.w / 2;
     const cz = frame.y + frame.h / 2;
-    sun.position.set(cx - frame.w * 0.4, 40, cz + frame.h * 0.6);
+    sun.position.set(cx - frame.w * 0.4, 32, cz + frame.h * 0.6);
     sun.target.position.set(cx, 0, cz);
     sun.castShadow = is3d;
-    const extent = Math.max(frame.w, frame.h);
+    // Just wide enough for the deck from any angle, to keep the shadows sharp
+    const extent = Math.hypot(frame.w, frame.h) / 2 + 1;
     Object.assign(sun.shadow.camera, {
       left: -extent,
       right: extent,
@@ -301,42 +292,55 @@ export const PoolMapCanvas = ({
       near: 1,
       far: 120,
     });
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.radius = 2.5;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.intensity = 0.8;
     scene.add(sun, sun.target);
 
-    // Deck under everything, tiled in 2 m squares
+    // Deck under everything: 8 × 8 m of 1 m tiles, each a slightly different shade
     const tileCanvas = document.createElement('canvas');
-    tileCanvas.width = 64;
-    tileCanvas.height = 64;
+    tileCanvas.width = 512;
+    tileCanvas.height = 512;
     const tileContext = tileCanvas.getContext('2d');
     if (tileContext) {
-      tileContext.fillStyle = DECK_COLOR;
-      tileContext.fillRect(0, 0, 64, 64);
-      tileContext.strokeStyle = DECK_GROUT_COLOR;
-      tileContext.lineWidth = 2;
-      tileContext.strokeRect(1, 1, 62, 62);
-      tileContext.lineWidth = 1;
-      tileContext.beginPath();
-      tileContext.moveTo(32, 0);
-      tileContext.lineTo(32, 64);
-      tileContext.moveTo(0, 32);
-      tileContext.lineTo(64, 32);
-      tileContext.stroke();
+      tileContext.fillStyle = DECK_GROUT_COLOR;
+      tileContext.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 64; i += 1) {
+        const x = (i % 8) * 64;
+        const y = Math.floor(i / 8) * 64;
+        tileContext.fillStyle = DECK_COLOR;
+        tileContext.fillRect(x + 1.5, y + 1.5, 61, 61);
+        const shade = ((i * 37) % 11) / 11;
+        tileContext.fillStyle = `rgba(71, 95, 120, ${shade * 0.09})`;
+        tileContext.fillRect(x + 1.5, y + 1.5, 61, 61);
+      }
     }
     const deckTexture = track(new THREE.CanvasTexture(tileCanvas));
     deckTexture.colorSpace = THREE.SRGBColorSpace;
     deckTexture.wrapS = THREE.RepeatWrapping;
     deckTexture.wrapT = THREE.RepeatWrapping;
-    deckTexture.repeat.set(frame.w / 2, frame.h / 2);
+    deckTexture.repeat.set(frame.w / 8, frame.h / 8);
     deckTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const deckMaterial = track(
-      new THREE.MeshStandardMaterial({ map: deckTexture, roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: deckTexture, roughness: 0.55 }),
     );
-    const deck = box(frame.w, 0.4, frame.h, deckMaterial);
-    deck.position.set(cx, -0.2, cz);
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(frame.w, frame.h), deckMaterial);
+    deck.rotation.x = -Math.PI / 2;
+    deck.position.set(cx, 0, cz);
     deck.receiveShadow = true;
     track(deck.geometry);
     scene.add(deck);
+    // A dark plinth under the deck gives the model a solid edge
+    const plinth = box(
+      frame.w + 0.3,
+      0.9,
+      frame.h + 0.3,
+      track(new THREE.MeshStandardMaterial({ color: PLINTH_COLOR, roughness: 0.6 })),
+    );
+    plinth.position.set(cx, -0.47, cz);
+    track(plinth.geometry);
+    scene.add(plinth);
 
     const rimMaterial = track(new THREE.MeshStandardMaterial({ color: RIM_COLOR, roughness: 0.6 }));
     const metalMaterial = track(
@@ -371,29 +375,16 @@ export const PoolMapCanvas = ({
     const bridgeMaterial = track(
       new THREE.MeshStandardMaterial({ color: BRIDGE_COLOR, roughness: 0.7 }),
     );
-    const timeUniform = { value: 0 };
-    const makeWater = (color: string) =>
-      track(
-        new THREE.ShaderMaterial({
-          vertexShader: waterVertexShader,
-          fragmentShader: waterFragmentShader,
-          uniforms: { uColor: { value: new THREE.Color(color) }, uTime: timeUniform },
-        }),
-      );
-    const waterMaterial = makeWater(WATER_COLOR);
-    const smallPoolWaters = new Map<string, THREE.Material>();
-    const smallPoolWater = (kind: HallFeature['kind']) => {
-      if (kind === 'kidsPool' || kind === 'swirlPool') {
-        return waterMaterial;
-      }
-      const existing = smallPoolWaters.get(kind);
-      if (existing) {
-        return existing;
-      }
-      const material = makeWater(kind === 'coldPool' ? COLD_POOL_COLOR : WHIRLPOOL_COLOR);
-      smallPoolWaters.set(kind, material);
-      return material;
-    };
+    const water = createWater({
+      scene,
+      frame,
+      track,
+      night,
+      waterY: WATER_Y,
+      sunDirection: sun.position.clone().sub(sun.target.position).normalize(),
+    });
+    const smallPoolColor = (kind: HallFeature['kind']) =>
+      kind === 'whirlpool' || kind === 'coldPool' ? WATER_COLORS[kind] : WATER_COLORS.pool;
     const rimMaterials = new Map<string, THREE.Material>();
     const rimFor = (color?: string) => {
       if (!color) {
@@ -414,10 +405,13 @@ export const PoolMapCanvas = ({
     const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
 
     for (const pool of layout.pools) {
-      const water = new THREE.Mesh(track(new THREE.PlaneGeometry(pool.w, pool.h)), waterMaterial);
-      water.rotation.x = -Math.PI / 2;
-      water.position.set(pool.x + pool.w / 2, WATER_Y, pool.y + pool.h / 2);
-      scene.add(water);
+      water.addPool({
+        x: pool.x + pool.w / 2,
+        z: pool.y + pool.h / 2,
+        w: pool.w,
+        d: pool.h,
+        lanes: laneCount(pool),
+      });
 
       // Raised edge around the pool
       const rims: [number, number, number, number][] = [
@@ -441,8 +435,7 @@ export const PoolMapCanvas = ({
             color: STATUS_COLORS.closed,
             transparent: true,
             opacity: CELL_OPACITY.closed,
-            roughness: 0.35,
-            metalness: 0.05,
+            roughness: 0.6,
           }),
         );
         const mesh = new THREE.Mesh(unitBox, material);
@@ -490,13 +483,14 @@ export const PoolMapCanvas = ({
         // Rectangular small pool (e.g. a wading pool): water with a low rim
         const w = feature.w ?? 1;
         const d = feature.h ?? 1;
-        const water = new THREE.Mesh(
-          track(new THREE.PlaneGeometry(w, d)),
-          smallPoolWater(feature.kind),
-        );
-        water.rotation.x = -Math.PI / 2;
-        water.position.set(feature.x + w / 2, WATER_Y, feature.y + d / 2);
-        scene.add(water);
+        water.addPool({
+          x: feature.x + w / 2,
+          z: feature.y + d / 2,
+          w,
+          d,
+          color: smallPoolColor(feature.kind),
+          depth: feature.kind === 'kidsPool' ? 0.4 : 1,
+        });
         const edges: [number, number, number, number][] = [
           [feature.x - RIM_WIDTH, feature.y - RIM_WIDTH, w + RIM_WIDTH * 2, RIM_WIDTH],
           [feature.x - RIM_WIDTH, feature.y + d, w + RIM_WIDTH * 2, RIM_WIDTH],
@@ -512,13 +506,15 @@ export const PoolMapCanvas = ({
         }
       } else if (isSmallPool(feature)) {
         const r = feature.r ?? 1;
-        const water = new THREE.Mesh(
-          track(new THREE.CircleGeometry(r, 48)),
-          smallPoolWater(feature.kind),
-        );
-        water.rotation.x = -Math.PI / 2;
-        water.position.set(feature.x, WATER_Y, feature.y);
-        scene.add(water);
+        water.addPool({
+          x: feature.x,
+          z: feature.y,
+          w: r * 2,
+          d: r * 2,
+          round: true,
+          color: smallPoolColor(feature.kind),
+          depth: feature.kind === 'kidsPool' ? 0.4 : 1,
+        });
         const rim = new THREE.Mesh(
           track(new THREE.TorusGeometry(r + 0.15, 0.28, 12, 64)),
           rimFor(feature.rimColor),
@@ -535,7 +531,7 @@ export const PoolMapCanvas = ({
           const width = Math.min(2, r);
           const channel = new THREE.Mesh(
             track(new THREE.PlaneGeometry(length, width)),
-            smallPoolWater(feature.kind),
+            water.makeStream(smallPoolColor(feature.kind)),
           );
           channel.rotation.x = -Math.PI / 2;
           channel.position.set(from + length / 2, RIM_HEIGHT + 0.01, feature.y);
@@ -590,7 +586,7 @@ export const PoolMapCanvas = ({
         // Water running down the chute
         const stream = new THREE.Mesh(
           track(new THREE.PlaneGeometry(w * 0.6, length)),
-          waterMaterial,
+          water.makeStream(),
         );
         stream.rotation.x = -Math.PI / 2;
         stream.position.y = 0.08;
@@ -946,6 +942,22 @@ export const PoolMapCanvas = ({
       }
     }
 
+    // After dark, warm lamps over the café, gym and entrance
+    if (night && is3d) {
+      for (const feature of layout.features ?? []) {
+        if (feature.kind !== 'cafe' && feature.kind !== 'gym' && feature.kind !== 'entrance') {
+          continue;
+        }
+        const lamp = new THREE.PointLight(WARM_LIGHT_COLOR, 45, 14);
+        lamp.position.set(
+          feature.x + (feature.w ?? 4) / 2,
+          3.6,
+          feature.y + (feature.h ?? 3) / 2 + 0.5,
+        );
+        scene.add(lamp);
+      }
+    }
+
     const props = createSceneProps({
       scene,
       layout,
@@ -1020,14 +1032,19 @@ export const PoolMapCanvas = ({
       // Perspective: back off until the whole frame fits
       perspective.aspect = aspect;
       perspective.updateProjectionMatrix();
-      // Move the camera until the frame's corners just fit on screen (with room for the sway)
-      const margin = autoRotate ? 0.86 : 0.94;
+      // Move the camera until the frame's corners just fit on screen, also at
+      // both ends of the sway
+      const margin = 0.94;
+      const azimuths = autoRotate && !reducedMotion ? [-SWAY, 0, SWAY] : [0];
       for (let i = 0; i < 6; i += 1) {
-        placePerspective(0);
         let extent = 0;
-        for (const corner of corners) {
-          projected.copy(corner).project(perspective);
-          extent = Math.max(extent, Math.abs(projected.x), Math.abs(projected.y));
+        for (const azimuth of azimuths) {
+          placePerspective(azimuth);
+          perspective.updateMatrixWorld();
+          for (const corner of corners) {
+            projected.copy(corner).project(perspective);
+            extent = Math.max(extent, Math.abs(projected.x), Math.abs(projected.y));
+          }
         }
         distance *= extent / margin;
       }
@@ -1062,12 +1079,13 @@ export const PoolMapCanvas = ({
       }
     };
 
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     let animationFrame = 0;
 
     const tick = () => {
       animationFrame = 0;
-      const elapsed = clock.getElapsedTime();
+      timer.update();
+      const elapsed = timer.getElapsed();
       let growing = false;
 
       // Grow and shrink cells towards their status height
@@ -1084,10 +1102,10 @@ export const PoolMapCanvas = ({
       }
 
       if (is3d) {
-        placePerspective(autoRotate && !reducedMotion ? Math.sin(elapsed * 0.12) * 0.42 : 0);
+        placePerspective(autoRotate && !reducedMotion ? Math.sin(elapsed * 0.12) * SWAY : 0);
       }
       if (!reducedMotion) {
-        timeUniform.value = elapsed;
+        water.update(elapsed);
       }
       life.update(reducedMotion ? 0 : elapsed, statesRef.current, perLaneRef.current);
       props.update(new Date());
@@ -1135,9 +1153,15 @@ export const PoolMapCanvas = ({
       if (hovered === cellId) {
         return;
       }
-      cells.get(hovered ?? '')?.material.emissive.setScalar(0);
+      const previous = cells.get(hovered ?? '');
+      if (previous) {
+        setCellGlow(previous);
+      }
       hovered = cellId;
-      cells.get(cellId ?? '')?.material.emissive.setScalar(0.18);
+      const next = cells.get(cellId ?? '');
+      if (next) {
+        setCellGlow(next, true);
+      }
       canvas.style.cursor = cellId ? 'pointer' : 'default';
       requestRender();
     };

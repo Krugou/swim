@@ -2,12 +2,11 @@ import * as THREE from 'three';
 import type { PoolArea } from '@/lib/pool-layouts';
 
 /**
- * Small static details that make the pools read as real pools: lane lines on
- * the bottom, floats on the lane ropes, starting blocks, backstroke flags,
- * ladders and the gutter grating along the rims.
+ * Small static details that make the pools read as real pools: floats on the
+ * lane ropes, starting blocks, backstroke flags, ladders and the gutter
+ * grating along the rims. (Lane lines are drawn by the water shader.)
  */
 
-const LANE_LINE_COLOR = '#0a4a7a';
 const FLOAT_END_COLOR = '#dc2626';
 const FLOAT_COLORS = ['#1d4ed8', '#f8fafc'];
 const BLOCK_COLOR = '#f8fafc';
@@ -53,6 +52,12 @@ const hasLanes = (pool: PoolArea, rows: Row[]) =>
 
 /** A pool split into proper swimming lanes (blocks, flags and a pace clock). */
 export const isLanePool = (pool: PoolArea) => hasLanes(pool, rowsOf(pool));
+
+/** Number of equal lanes to draw lines for on the pool floor (0 = none). */
+export const laneCount = (pool: PoolArea) => {
+  const rows = rowsOf(pool);
+  return hasLanes(pool, rows) ? rows.length : 0;
+};
 
 export const createPoolDetails = (options: PoolDetailsOptions) => {
   const { scene, track, castShadow, waterY, rimWidth, rimHeight } = options;
@@ -111,23 +116,6 @@ export const createPoolDetails = (options: PoolDetailsOptions) => {
     floats.instanceMatrix.needsUpdate = true;
     scene.add(floats);
     track({ dispose: () => floats.dispose() });
-  };
-
-  /** Dark line on the bottom of each lane, with a T at both ends. */
-  const addLaneLines = (pool: PoolArea, rows: Row[]) => {
-    const lineMaterial = material(LANE_LINE_COLOR, { roughness: 1 });
-    for (const row of rows) {
-      const cz = row.y + row.h / 2;
-      const length = pool.w - 4;
-      const line = box(length, 0.01, 0.25, lineMaterial);
-      line.position.set(pool.x + pool.w / 2, waterY + 0.006, cz);
-      scene.add(line);
-      for (const end of [pool.x + 2, pool.x + pool.w - 2]) {
-        const tee = box(0.25, 0.01, 1, lineMaterial);
-        tee.position.set(end, waterY + 0.006, cz);
-        scene.add(tee);
-      }
-    }
   };
 
   /** Starting blocks on the deck at the left end of every lane. */
@@ -232,7 +220,6 @@ export const createPoolDetails = (options: PoolDetailsOptions) => {
         addLadder(pool.x + 1.4, pool.y + pool.h + rimWidth / 2, 1);
       }
       if (hasLanes(pool, rows)) {
-        addLaneLines(pool, rows);
         addBlocks(pool, rows);
         addFlags(pool);
       }

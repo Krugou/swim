@@ -142,10 +142,37 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
   };
 
   // ---- Saunas with steam on every changing room -------------------------
-  const steamGeometry = track(new THREE.SphereGeometry(0.5, 10, 8));
+  // Soft round puffs that always face the camera
+  const steamCanvas = document.createElement('canvas');
+  steamCanvas.width = 64;
+  steamCanvas.height = 64;
+  const steamContext = steamCanvas.getContext('2d');
+  if (steamContext) {
+    const gradient = steamContext.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.5)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    steamContext.fillStyle = gradient;
+    steamContext.fillRect(0, 0, 64, 64);
+  }
+  const steamTexture = track(new THREE.CanvasTexture(steamCanvas));
+  const makePuff = () => {
+    const puffMaterial = track(
+      new THREE.SpriteMaterial({
+        map: steamTexture,
+        color: STEAM_COLOR,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
+    );
+    const mesh = new THREE.Sprite(puffMaterial);
+    scene.add(mesh);
+    return { mesh, material: puffMaterial };
+  };
   const puffs: {
-    mesh: THREE.Mesh;
-    material: THREE.MeshStandardMaterial;
+    mesh: THREE.Sprite;
+    material: THREE.SpriteMaterial;
     x: number;
     y: number;
     z: number;
@@ -201,20 +228,8 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     }
 
     for (let i = 0; i < puffCount; i += 1) {
-      const puffMaterial = track(
-        new THREE.MeshStandardMaterial({
-          color: STEAM_COLOR,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          roughness: 1,
-        }),
-      );
-      const mesh = new THREE.Mesh(steamGeometry, puffMaterial);
-      scene.add(mesh);
       puffs.push({
-        mesh,
-        material: puffMaterial,
+        ...makePuff(),
         x: cabinX + (random() - 0.5) * cabinW * 0.5,
         y: roomHeight + SAUNA_HEIGHT,
         z: cabinZ + (random() - 0.5) * cabinD * 0.4,
@@ -326,20 +341,8 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
     }
     // Faint steam over the warm water
     for (let i = 0; i < 4; i += 1) {
-      const puffMaterial = track(
-        new THREE.MeshStandardMaterial({
-          color: STEAM_COLOR,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          roughness: 1,
-        }),
-      );
-      const mesh = new THREE.Mesh(steamGeometry, puffMaterial);
-      scene.add(mesh);
       puffs.push({
-        mesh,
-        material: puffMaterial,
+        ...makePuff(),
         x: feature.x + (random() - 0.5) * feature.r,
         y: waterY,
         z: feature.y + (random() - 0.5) * feature.r,
@@ -450,7 +453,7 @@ export const createSceneLife = (options: SceneLifeOptions): SceneLife => {
         puff.y + p * STEAM_RISE,
         puff.z + p * 0.4,
       );
-      puff.mesh.scale.setScalar((0.4 + p * 1.3) * puff.size);
+      puff.mesh.scale.setScalar((0.8 + p * 2.2) * puff.size);
       puff.material.opacity = 0.85 * puff.strength * (1 - p) * Math.min(1, p * 6);
     }
     for (const bubble of bubbles) {
